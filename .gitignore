@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+evidence/*
+!evidence/backend-commit.txt
+backend-source/
+dist/
+test-results/

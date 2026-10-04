@@ -1,0 +1,298 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SITE_ORIGIN, QUEUE_URL } from '../extension/config.js';
+
+// Browser integration simulation only. No real Chrome profile, account or endpoint is used.
+let importSequence = 0;
+function event() {
+  const listeners = [];
+  return { listeners, addListener(fn) { listeners.push(fn); }, emit(...args) { return listeners.map(fn => fn(...args)); } };
+}
+function apiBody(version = 1, overrides = {}) {
+  return {
+    version, viewer: { id: 'synthetic-user-A', agentId: 'synthetic-agent-A', role: 'support' },
+    agents: [{ id: 'synthetic-agent-A', queuePosition: 2, status: 'available' },
+      { id: 'synthetic-other-agent', queuePosition: 99, status: 'busy', name: 'SYNTHETIC_PRIVATE_OTHER_PERSON' }],
+    history: [{ name: 'SYNTHETIC_PRIVATE_HISTORY' }],
+    turnAlert: { shouldAlert: false, key: null },
+    ...overrides,
+  };
+}
+function savedSession() {
+  return {
+    enabled: true, subject: 'synthetic-user-A',
+    snapshot: { subject: 'synthetic-user-A', version: 4, position: 3, status: 'available', shouldAlert: false, alertKey: null },
+    seen: [], lastSync: 1_800_000_000_000, nextAllowedAt: 0, nextPollAt: 0, attempts: 0,
+  };
+}
+async function drain() {
+  for (let n = 0; n < 3; n += 1) await new Promise(resolve => setImmediate(resolve));
+}
+async function boot(t, options = {}) {
+  const originals = { chrome: globalThis.chrome, fetch: globalThis.fetch, now: Date.now };
+  const f = {
+    now: 1_800_000_100_000, permission: options.permission ?? false,
+    local: structuredClone(options.local ?? {}), session: structuredClone(options.session ?? {}),
+    body: options.body ?? apiBody(), status: 200, fetchError: null, fetchGate: null,
+    fetches: [], storageWrites: [], accessLevels: [], alarms: new Map(), badges: [], titles: [],
+    notifications: [], clears: [], openedTabs: [],
+  };
+  function storage(area) {
+    return {
+      async setAccessLevel(details) { f.accessLevels.push({ area, ...details }); },
+      async get(key) { return Object.hasOwn(f[area], key) ? { [key]: structuredClone(f[area][key]) } : {}; },
+      async set(data) { f.storageWrites.push({ area, data: structuredClone(data) }); Object.assign(f[area], structuredClone(data)); },
+    };
+  }
+  const chrome = {
+    runtime: { id: 'synthetic-extension', getURL: path => `chrome-extension://synthetic-extension/${path}`,
+      onMessage: event(), onStartup: event(), onInstalled: event() },
+    storage: { local: storage('local'), session: storage('session') },
+    permissions: { async contains() { return f.permission; }, onRemoved: event() },
+    action: {
+      async setBadgeText(value) { f.badges.push(value.text); },
+      async setBadgeBackgroundColor() {}, async setTitle(value) { f.titles.push(value.title); },
+    },
+    alarms: { onAlarm: event(), async create(name, data) { f.alarms.set(name, structuredClone(data)); },
+      async get(name) { return f.alarms.get(name); },
+      async clear(name) { return f.alarms.delete(name); } },
+    tabs: { async create(value) { f.openedTabs.push(value); return { id: f.openedTabs.length }; } },
+  };
+  if (!options.notificationsAbsent) chrome.notifications = {
+    onClicked: event(), async clear(id) { f.clears.push(id); return true; },
+    async create(id, value) { f.notifications.push({ id, ...value }); return id; },
+  };
+  f.chrome = chrome;
+  f.popupSender = { id: chrome.runtime.id, url: chrome.runtime.getURL('popup.html') };
+  f.loginSender = { id: chrome.runtime.id, url: SITE_ORIGIN + '/login', frameId: 0, tab: { id: 11 } };
+  f.send = (message, sender = f.popupSender) => new Promise(resolve => {
+    const listener = chrome.runtime.onMessage.listeners[0];
+    const accepted = listener(message, sender, response => resolve({ accepted: true, ...response }));
+    if (accepted !== true) resolve({ accepted: false });
+  });
+  f.alarm = async (name = 'queue-recovery') => { chrome.alarms.onAlarm.emit({ name }); await drain(); };
+  globalThis.chrome = chrome;
+  Date.now = () => f.now;
+  globalThis.fetch = async (url, init) => {
+    f.fetches.push({ url, init });
+    if (f.fetchGate) await f.fetchGate;
+    if (f.fetchError) throw f.fetchError;
+    return f.status === 200 ? Response.json(structuredClone(f.body)) : new Response('', { status: f.status });
+  };
+  t.after(async () => {
+    await drain();
+    globalThis.chrome = originals.chrome;
+    globalThis.fetch = originals.fetch;
+    Date.now = originals.now;
+  });
+  if (options.beforeImport) options.beforeImport(f);
+  await import(`../extension/background.js?synthetic-test=${++importSequence}`);
+  await drain();
+  return f;
+}
+
+test('background cold start uses safe defaults and trusted storage without fetching', async t => {
+  const f = await boot(t);
+  assert.equal(f.fetches.length, 0);
+  assert.deepEqual(f.accessLevels, [
+    { area: 'session', accessLevel: 'TRUSTED_CONTEXTS' }, { area: 'local', accessLevel: 'TRUSTED_CONTEXTS' },
+  ]);
+  assert.deepEqual(f.session.publicState.preferences, { notifyTurn: false, notifyChanges: false, muted: false });
+  assert.equal(f.session.publicState.snapshot, null);
+  assert.equal(f.badges.at(-1), '');
+  assert.equal(f.alarms.has('queue-recovery'), false);
+  assert.equal(f.chrome.runtime.onMessage.listeners.length, 1);
+});
+
+test('optional notifications API can be absent while denied without preventing monitor use', async t => {
+  const f = await boot(t, { notificationsAbsent: true, permission: false,
+    local: { preferences: { notifyTurn: true, notifyChanges: true, muted: false } } });
+  const result = await f.send({ type: 'CONNECT' });
+  assert.equal(result.ok, true);
+  assert.equal(result.state.connection, 'connected');
+  assert.equal(result.state.notificationsGranted, false);
+  assert.equal(result.state.preferences.notifyTurn, false);
+  assert.equal(result.state.preferences.notifyChanges, false);
+  assert.equal(f.fetches.length, 1);
+});
+
+test('only exact extension popup sender can read state or invoke actions', async t => {
+  const f = await boot(t);
+  for (const sender of [
+    {}, { id: 'different-extension', url: f.popupSender.url },
+    { id: f.chrome.runtime.id, url: SITE_ORIGIN + '/' },
+    { id: f.chrome.runtime.id, url: f.popupSender.url + '?spoof' },
+    { id: f.chrome.runtime.id, url: 'https://attacker.example.test/popup.html' },
+  ]) {
+    for (const type of ['GET_STATE', 'CONNECT', 'REFRESH', 'DISCONNECT', 'SET_PREFS', 'OPEN_SITE']) {
+      assert.deepEqual(await f.send({ type }, sender), { accepted: false });
+    }
+  }
+  for (const message of [null, [], 'GET_STATE']) assert.deepEqual(await f.send(message), { accepted: false });
+  assert.equal(f.fetches.length, 0);
+  assert.equal(f.openedTabs.length, 0);
+  assert.equal((await f.send({ type: 'UNKNOWN' })).ok, false);
+});
+
+test('login guard accepts only same-extension top-frame verified login URL', async t => {
+  const f = await boot(t); await f.send({ type: 'CONNECT' });
+  assert.equal(f.badges.at(-1), '3');
+  for (const sender of [
+    { ...f.loginSender, frameId: 1 }, { ...f.loginSender, tab: undefined },
+    { ...f.loginSender, id: 'another-extension' }, { ...f.loginSender, url: SITE_ORIGIN + '/login-spoof' },
+    { ...f.loginSender, url: 'https://attacker.example.test/login' }, f.popupSender,
+  ]) assert.deepEqual(await f.send({ type: 'SITE_LOGIN' }, sender), { accepted: false });
+  const result = await f.send({ type: 'SITE_LOGIN' }, f.loginSender);
+  assert.equal(result.ok, true);
+  assert.equal(result.state.connection, 'expired');
+  assert.equal(result.state.snapshot, null);
+  assert.equal(f.session.monitorSession.subject, null);
+  assert.equal(f.session.monitorSession.snapshot, null);
+  assert.equal(f.badges.at(-1), '');
+  assert.equal(f.alarms.has('queue-sync'), false);
+  assert.equal(f.alarms.has('queue-recovery'), false);
+});
+
+test('connect stores only own projected state and never puts identity in local preferences', async t => {
+  const f = await boot(t);
+  const result = await f.send({ type: 'CONNECT' });
+  assert.equal(result.state.snapshot.position, 3);
+  assert.equal(f.fetches[0].url, QUEUE_URL);
+  assert.equal(f.fetches[0].init.credentials, 'include');
+  assert.equal(f.session.monitorSession.subject, 'synthetic-user-A');
+  assert.deepEqual(Object.keys(f.session.publicState.snapshot).sort(), ['position', 'shouldAlert', 'status']);
+  assert.equal(JSON.stringify(f.session).includes('SYNTHETIC_PRIVATE_'), false);
+  assert.deepEqual(f.local, { monitoringEnabled: true });
+  await f.send({ type: 'SET_PREFS', prefs: { muted: true, subject: 'injected', secret: 'injected', notifyTurn: true } });
+  assert.deepEqual(f.local, { monitoringEnabled: true, preferences: { muted: true, notifyTurn: false, notifyChanges: false } });
+  assert.equal(JSON.stringify(f.session.publicState).includes('synthetic-user-A'), false);
+});
+
+test('badge is capped for large positions and cleared on logout with session data', async t => {
+  const f = await boot(t, { permission: true, body: apiBody(1, {
+    agents: [{ id: 'synthetic-agent-A', queuePosition: 150, status: 'available' }],
+  }) });
+  await f.send({ type: 'CONNECT' });
+  assert.equal(f.badges.at(-1), '99+');
+  assert.match(f.titles.at(-1), /151ª posição fixa/u);
+  await f.send({ type: 'DISCONNECT' });
+  assert.equal(f.badges.at(-1), '');
+  assert.equal(f.session.publicState.snapshot, null);
+  assert.equal(f.session.monitorSession.subject, null);
+  assert.equal(f.session.monitorSession.enabled, false);
+  assert.equal(f.local.monitoringEnabled, false);
+  assert.ok(f.clears.includes('metre-fila'));
+});
+
+test('alarm updates queue and sends one notification with no popup present', async t => {
+  const f = await boot(t, { permission: true,
+    local: { preferences: { notifyTurn: true, notifyChanges: true, muted: false } } });
+  await f.send({ type: 'CONNECT' });
+  assert.equal(f.notifications.length, 0);
+  // The popup takes no further part; alarm listeners drive the worker directly.
+  f.now += 30_000;
+  f.body = apiBody(2, { agents: [{ id: 'synthetic-agent-A', queuePosition: 0, status: 'available' }],
+    turnAlert: { shouldAlert: true, key: 'synthetic-turn-2' } });
+  await f.alarm();
+  assert.equal(f.fetches.length, 2);
+  assert.equal(f.badges.at(-1), '1');
+  assert.equal(f.notifications.length, 1);
+  assert.equal(f.notifications[0].id, 'metre-fila');
+  assert.equal(f.notifications[0].title, 'É sua vez na fila');
+  f.now += 30_000; await f.alarm('queue-sync');
+  assert.equal(f.notifications.length, 1);
+  assert.equal(f.fetches.length, 3);
+  const before = f.fetches.length;
+  await f.alarm('unrelated');
+  assert.equal(f.fetches.length, before);
+});
+
+test('worker restart hides saved position before fresh account verification and rebuilds alarms', async t => {
+  let release;
+  const f = await boot(t, { session: { monitorSession: savedSession(), publicState: { snapshot: { position: 3 } } },
+    body: apiBody(5), beforeImport(fixture) { fixture.fetchGate = new Promise(resolve => { release = resolve; }); } });
+  assert.equal(f.session.publicState.snapshot, null);
+  assert.equal(f.badges.at(-1), '');
+  assert.equal(f.fetches.length, 1);
+  assert.ok(f.alarms.has('queue-recovery'));
+  release(); await drain();
+  assert.equal(f.session.publicState.connection, 'connected');
+  assert.equal(f.session.publicState.snapshot.position, 3);
+  assert.equal(f.badges.at(-1), '3');
+  assert.ok(f.alarms.has('queue-sync'));
+});
+
+test('worker restart with another account clears both cached data and badge', async t => {
+  const f = await boot(t, { session: { monitorSession: savedSession() }, body: apiBody(5, {
+    viewer: { id: 'synthetic-user-B', agentId: 'synthetic-agent-B', role: 'support' },
+    agents: [{ id: 'synthetic-agent-B', queuePosition: 7, status: 'busy' }],
+  }) });
+  assert.equal(f.session.publicState.connection, 'disconnected');
+  assert.equal(f.session.publicState.snapshot, null);
+  assert.equal(f.session.monitorSession.subject, null);
+  assert.equal(f.session.monitorSession.snapshot, null);
+  assert.equal(f.badges.at(-1), '');
+  assert.equal(f.notifications.length, 0);
+  assert.equal(f.alarms.has('queue-sync'), false);
+});
+
+test('401 during an alarm expires session and removes visible private data', async t => {
+  const f = await boot(t); await f.send({ type: 'CONNECT' });
+  f.now += 30_000; f.status = 401; await f.alarm();
+  assert.equal(f.session.publicState.connection, 'expired');
+  assert.equal(f.session.monitorSession.enabled, false);
+  assert.equal(f.session.monitorSession.subject, null);
+  assert.equal(f.session.publicState.snapshot, null);
+  assert.equal(f.badges.at(-1), '');
+});
+
+test('permission removal disables notification preferences in active worker', async t => {
+  const f = await boot(t, { permission: true,
+    local: { preferences: { notifyTurn: true, notifyChanges: true, muted: false } } });
+  await f.send({ type: 'CONNECT' });
+  f.permission = false;
+  f.chrome.permissions.onRemoved.emit({ permissions: ['notifications'] }); await drain();
+  assert.equal(f.session.publicState.preferences.notifyTurn, false);
+  assert.equal(f.session.publicState.preferences.notifyChanges, false);
+  f.now += 30_000;
+  f.body = apiBody(2, { turnAlert: { shouldAlert: true, key: 'synthetic-later-turn' } });
+  await f.alarm();
+  assert.equal(f.notifications.length, 0);
+});
+
+test('opening site and notification clicks use only the verified fixed origin', async t => {
+  const f = await boot(t, { permission: true });
+  await f.send({ type: 'OPEN_SITE', url: 'https://attacker.example.test/' });
+  f.chrome.notifications.onClicked.emit('unrelated');
+  f.chrome.notifications.onClicked.emit('metre-fila');
+  await drain();
+  assert.deepEqual(f.openedTabs, [{ url: SITE_ORIGIN + '/' }, { url: SITE_ORIGIN + '/' }]);
+});
+
+test('full browser restart resumes explicit opt-in with a new quiet snapshot, no personal disk cache', async t => {
+  const f = await boot(t, { permission: true, local: { monitoringEnabled: true,
+    preferences: { notifyTurn: true, notifyChanges: true, muted: false } },
+    body: apiBody(8, { viewer: { id: 'synthetic-user-B', agentId: 'synthetic-agent-B', role: 'support' },
+      agents: [{ id: 'synthetic-agent-B', queuePosition: 5, status: 'busy' }],
+      turnAlert: { shouldAlert: true, key: 'synthetic-existing-call-B' } }) });
+  assert.equal(f.fetches.length, 1);
+  assert.equal(f.session.publicState.connection, 'connected');
+  assert.equal(f.session.publicState.snapshot.position, 6);
+  assert.equal(f.session.monitorSession.subject, 'synthetic-user-B');
+  assert.equal(f.notifications.length, 0);
+  assert.equal(JSON.stringify(f.local).includes('synthetic'), false);
+});
+
+test('login invalidation is not blocked by the initial recovery request', async t => {
+  let release;
+  const f = await boot(t, { session: { monitorSession: savedSession() }, body: apiBody(5),
+    beforeImport(fixture) { fixture.fetchGate = new Promise(resolve => { release = resolve; }); } });
+  assert.equal(f.fetches.length, 1);
+  const result = await f.send({ type: 'SITE_LOGIN' }, f.loginSender);
+  assert.equal(result.state.connection, 'expired');
+  release(); await drain();
+  assert.equal(f.session.publicState.connection, 'expired');
+  assert.equal(f.session.publicState.snapshot, null);
+  assert.equal(f.badges.at(-1), '');
+  assert.equal(f.local.monitoringEnabled, false);
+});

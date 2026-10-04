@@ -1,0 +1,436 @@
+TAP version 13
+# Subtest: verified GET uses browser session, no cookie extraction, no redirects and no cache
+ok 1 - verified GET uses browser session, no cookie extraction, no redirects and no cache
+  ---
+  duration_ms: 35.8244
+  type: 'test'
+  ...
+# Subtest: 401 and 403 expire; 429 and 503 preserve Retry-After
+ok 2 - 401 and 403 expire; 429 and 503 preserve Retry-After
+  ---
+  duration_ms: 2.1699
+  type: 'test'
+  ...
+# Subtest: network loss does not include private error messages
+ok 3 - network loss does not include private error messages
+  ---
+  duration_ms: 0.3525
+  type: 'test'
+  ...
+# Subtest: cancellation is separate from offline
+ok 4 - cancellation is separate from offline
+  ---
+  duration_ms: 0.3602
+  type: 'test'
+  ...
+# Subtest: rejects HTML/login redirects, malformed JSON, missing identity and oversized response
+ok 5 - rejects HTML/login redirects, malformed JSON, missing identity and oversized response
+  ---
+  duration_ms: 10.457
+  type: 'test'
+  ...
+# Subtest: background cold start uses safe defaults and trusted storage without fetching
+ok 6 - background cold start uses safe defaults and trusted storage without fetching
+  ---
+  duration_ms: 12.0316
+  type: 'test'
+  ...
+# Subtest: optional notifications API can be absent while denied without preventing monitor use
+ok 7 - optional notifications API can be absent while denied without preventing monitor use
+  ---
+  duration_ms: 40.1629
+  type: 'test'
+  ...
+# Subtest: only exact extension popup sender can read state or invoke actions
+ok 8 - only exact extension popup sender can read state or invoke actions
+  ---
+  duration_ms: 3.127
+  type: 'test'
+  ...
+# Subtest: login guard accepts only same-extension top-frame verified login URL
+ok 9 - login guard accepts only same-extension top-frame verified login URL
+  ---
+  duration_ms: 4.2417
+  type: 'test'
+  ...
+# Subtest: connect stores only own projected state and never puts identity in local preferences
+ok 10 - connect stores only own projected state and never puts identity in local preferences
+  ---
+  duration_ms: 2.7223
+  type: 'test'
+  ...
+# Subtest: badge is capped for large positions and cleared on logout with session data
+ok 11 - badge is capped for large positions and cleared on logout with session data
+  ---
+  duration_ms: 2.7871
+  type: 'test'
+  ...
+# Subtest: alarm updates queue and sends one notification with no popup present
+ok 12 - alarm updates queue and sends one notification with no popup present
+  ---
+  duration_ms: 2.9536
+  type: 'test'
+  ...
+# Subtest: worker restart hides saved position before fresh account verification and rebuilds alarms
+ok 13 - worker restart hides saved position before fresh account verification and rebuilds alarms
+  ---
+  duration_ms: 2.7177
+  type: 'test'
+  ...
+# Subtest: worker restart with another account clears both cached data and badge
+ok 14 - worker restart with another account clears both cached data and badge
+  ---
+  duration_ms: 2.1386
+  type: 'test'
+  ...
+# Subtest: 401 during an alarm expires session and removes visible private data
+ok 15 - 401 during an alarm expires session and removes visible private data
+  ---
+  duration_ms: 2.8277
+  type: 'test'
+  ...
+# Subtest: permission removal disables notification preferences in active worker
+ok 16 - permission removal disables notification preferences in active worker
+  ---
+  duration_ms: 2.4989
+  type: 'test'
+  ...
+# Subtest: opening site and notification clicks use only the verified fixed origin
+ok 17 - opening site and notification clicks use only the verified fixed origin
+  ---
+  duration_ms: 1.7162
+  type: 'test'
+  ...
+# Subtest: full browser restart resumes explicit opt-in with a new quiet snapshot, no personal disk cache
+ok 18 - full browser restart resumes explicit opt-in with a new quiet snapshot, no personal disk cache
+  ---
+  duration_ms: 2.0154
+  type: 'test'
+  ...
+# Subtest: login invalidation is not blocked by the initial recovery request
+ok 19 - login invalidation is not blocked by the initial recovery request
+  ---
+  duration_ms: 2.1015
+  type: 'test'
+  ...
+# Subtest: initial connection uses a quiet authoritative baseline and public state excludes identity
+ok 20 - initial connection uses a quiet authoritative baseline and public state excludes identity
+  ---
+  duration_ms: 3.9311
+  type: 'test'
+  ...
+# Subtest: monitors changes with popup absent; deduplicates repeated snapshots and turn calls
+ok 21 - monitors changes with popup absent; deduplicates repeated snapshots and turn calls
+  ---
+  duration_ms: 1.2884
+  type: 'test'
+  ...
+# Subtest: ignores out-of-order versions and hides stale state until reconciled
+ok 22 - ignores out-of-order versions and hides stale state until reconciled
+  ---
+  duration_ms: 0.7269
+  type: 'test'
+  ...
+# Subtest: same version with changed position or status is inconsistent, never applied
+ok 23 - same version with changed position or status is inconsistent, never applied
+  ---
+  duration_ms: 1.1068
+  type: 'test'
+  ...
+# Subtest: same version cannot introduce an unversioned turn event
+ok 24 - same version cannot introduce an unversioned turn event
+  ---
+  duration_ms: 1.4161
+  type: 'test'
+  ...
+# Subtest: server acknowledgement can silence the current turn without a queue version change
+ok 25 - server acknowledgement can silence the current turn without a queue version change
+  ---
+  duration_ms: 0.4417
+  type: 'test'
+  ...
+# Subtest: muted alerts are consumed and do not replay after unmute
+ok 26 - muted alerts are consumed and do not replay after unmute
+  ---
+  duration_ms: 0.4498
+  type: 'test'
+  ...
+# Subtest: session expiry clears account data, deduplication, notifications and alarm
+ok 27 - session expiry clears account data, deduplication, notifications and alarm
+  ---
+  duration_ms: 0.4701
+  type: 'test'
+  ...
+# Subtest: offline hides unconfirmed data and recovers with a full fresh snapshot
+ok 28 - offline hides unconfirmed data and recovers with a full fresh snapshot
+  ---
+  duration_ms: 0.5395
+  type: 'test'
+  ...
+# Subtest: server Retry-After is respected by manual refresh and repeated connect
+ok 29 - server Retry-After is respected by manual refresh and repeated connect
+  ---
+  duration_ms: 0.5396
+  type: 'test'
+  ...
+# Subtest: simultaneous refresh calls share one in-flight request
+ok 30 - simultaneous refresh calls share one in-flight request
+  ---
+  duration_ms: 5.0739
+  type: 'test'
+  ...
+# Subtest: disconnect aborts in-flight request and rejects a late response even if server ignores abort
+ok 31 - disconnect aborts in-flight request and rejects a late response even if server ignores abort
+  ---
+  duration_ms: 0.7503
+  type: 'test'
+  ...
+# Subtest: account switch with same agent clears previous account instead of applying new state
+ok 32 - account switch with same agent clears previous account instead of applying new state
+  ---
+  duration_ms: 0.6412
+  type: 'test'
+  ...
+# Subtest: service-worker suspension restores deduplication but hides data until session validation
+ok 33 - service-worker suspension restores deduplication but hides data until session validation
+  ---
+  duration_ms: 0.3416
+  type: 'test'
+  ...
+# Subtest: browser restart with empty session does not expose or auto-load a previous account
+ok 34 - browser restart with empty session does not expose or auto-load a previous account
+  ---
+  duration_ms: 0.1722
+  type: 'test'
+  ...
+# Subtest: disconnect during pending connect IO wins and does not restart monitoring
+ok 35 - disconnect during pending connect IO wins and does not restart monitoring
+  ---
+  duration_ms: 0.8352
+  type: 'test'
+  ...
+# Subtest: disconnect during throttled refresh IO cannot recreate a cancelled alarm
+ok 36 - disconnect during throttled refresh IO cannot recreate a cancelled alarm
+  ---
+  duration_ms: 1.6052
+  type: 'test'
+  ...
+# Subtest: disconnect during persistence suppresses planned notification and further scheduling
+ok 37 - disconnect during persistence suppresses planned notification and further scheduling
+  ---
+  duration_ms: 0.5071
+  type: 'test'
+  ...
+# Subtest: projects only the own agent, converts zero-based position and removes team/history/PII
+ok 38 - projects only the own agent, converts zero-based position and removes team/history/PII
+  ---
+  duration_ms: 3.618
+  type: 'test'
+  ...
+# Subtest: accounts sharing an agent still have distinct authenticated subjects
+ok 39 - accounts sharing an agent still have distinct authenticated subjects
+  ---
+  duration_ms: 0.3705
+  type: 'test'
+  ...
+# Subtest: authenticated identity requires the verified string ID type
+ok 40 - authenticated identity requires the verified string ID type
+  ---
+  duration_ms: 0.7304
+  type: 'test'
+  ...
+# Subtest: administrator without linked agent sees neither another agent nor a fabricated position
+ok 41 - administrator without linked agent sees neither another agent nor a fabricated position
+  ---
+  duration_ms: 0.2365
+  type: 'test'
+  ...
+# Subtest: validates shape, identity, versions, own agent, position, status and alert keys
+ok 42 - validates shape, identity, versions, own agent, position, status and alert keys
+  ---
+  duration_ms: 1.1429
+  type: 'test'
+  ...
+# Subtest: accepts all four verified statuses and position zero as first fixed position
+ok 43 - accepts all four verified statuses and position zero as first fixed position
+  ---
+  duration_ms: 0.3581
+  type: 'test'
+  ...
+# Subtest: first snapshot is a quiet baseline and consumes existing turn keys
+ok 44 - first snapshot is a quiet baseline and consumes existing turn keys
+  ---
+  duration_ms: 0.3693
+  type: 'test'
+  ...
+# Subtest: turn notification has priority over simultaneous position/status changes and deduplicates
+ok 45 - turn notification has priority over simultaneous position/status changes and deduplicates
+  ---
+  duration_ms: 0.2629
+  type: 'test'
+  ...
+# Subtest: mute and disabled preference consume calls without replay when enabled later
+ok 46 - mute and disabled preference consume calls without replay when enabled later
+  ---
+  duration_ms: 0.2884
+  type: 'test'
+  ...
+# Subtest: turn deduplication memory is bounded to the last 128 keys
+ok 47 - turn deduplication memory is bounded to the last 128 keys
+  ---
+  duration_ms: 0.4452
+  type: 'test'
+  ...
+# Subtest: preferences project only booleans, with opt-in notification defaults
+ok 48 - preferences project only booleans, with opt-in notification defaults
+  ---
+  duration_ms: 0.3346
+  type: 'test'
+  ...
+# Subtest: retry backoff increases, jitters within bounds and is capped
+ok 49 - retry backoff increases, jitters within bounds and is capped
+  ---
+  duration_ms: 0.282
+  type: 'test'
+  ...
+# Subtest: Retry-After accepts seconds and HTTP dates, rejects invalid/elapsed values
+ok 50 - Retry-After accepts seconds and HTTP dates, rejects invalid/elapsed values
+  ---
+  duration_ms: 0.2926
+  type: 'test'
+  ...
+# Subtest: WSS is inert until start and sends token only in the first application frame
+ok 51 - WSS is inert until start and sends token only in the first application frame
+  ---
+  duration_ms: 2.8151
+  type: 'test'
+  ...
+# Subtest: rejects insecure endpoints, URL secrets, fragments and unapproved origins
+ok 52 - rejects insecure endpoints, URL secrets, fragments and unapproved origins
+  ---
+  duration_ms: 0.6539
+  type: 'test'
+  ...
+# Subtest: requires the snapshot before events and filters duplicate or older events
+ok 53 - requires the snapshot before events and filters duplicate or older events
+  ---
+  duration_ms: 1.1227
+  type: 'test'
+  ...
+# Subtest: every reconnect requests a fresh snapshot and rejects rollback
+ok 54 - every reconnect requests a fresh snapshot and rejects rollback
+  ---
+  duration_ms: 0.7476
+  type: 'test'
+  ...
+# Subtest: manual refresh gates events until its authoritative snapshot arrives
+ok 55 - manual refresh gates events until its authoritative snapshot arrives
+  ---
+  duration_ms: 0.3469
+  type: 'test'
+  ...
+# Subtest: backoff grows with jitter and never exceeds 60 seconds
+ok 56 - backoff grows with jitter and never exceeds 60 seconds
+  ---
+  duration_ms: 0.3206
+  type: 'test'
+  ...
+# Subtest: heartbeat tolerates valid pong replies and reconnects after a lost connection
+ok 57 - heartbeat tolerates valid pong replies and reconnects after a lost connection
+  ---
+  duration_ms: 0.4144
+  type: 'test'
+  ...
+# Subtest: unknown pong cannot keep an inactive connection alive
+ok 58 - unknown pong cannot keep an inactive connection alive
+  ---
+  duration_ms: 1.6219
+  type: 'test'
+  ...
+# Subtest: waking after suspension reconnects instead of applying queued stale callbacks
+ok 59 - waking after suspension reconnects instead of applying queued stale callbacks
+  ---
+  duration_ms: 0.7436
+  type: 'test'
+  ...
+# Subtest: offline stops transport and retry timers; online always obtains a new snapshot
+ok 60 - offline stops transport and retry timers; online always obtains a new snapshot
+  ---
+  duration_ms: 0.8249
+  type: 'test'
+  ...
+# Subtest: session expiry clears state and never retries with expired credentials
+ok 61 - session expiry clears state and never retries with expired credentials
+  ---
+  duration_ms: 0.511
+  type: 'test'
+  ...
+# Subtest: a different account is never delivered through the old channel
+ok 62 - a different account is never delivered through the old channel
+  ---
+  duration_ms: 0.1996
+  type: 'test'
+  ...
+# Subtest: expected account binding rejects even a first snapshot for another account
+ok 63 - expected account binding rejects even a first snapshot for another account
+  ---
+  duration_ms: 0.1652
+  type: 'test'
+  ...
+# Subtest: late authentication resolution after logout cannot send credentials or data
+ok 64 - late authentication resolution after logout cannot send credentials or data
+  ---
+  duration_ms: 0.2049
+  type: 'test'
+  ...
+# Subtest: stop cancels every timer and resets version and event identifiers
+ok 65 - stop cancels every timer and resets version and event identifiers
+  ---
+  duration_ms: 0.2807
+  type: 'test'
+  ...
+# Subtest: restored version after worker restart prevents applying older snapshots
+ok 66 - restored version after worker restart prevents applying older snapshots
+  ---
+  duration_ms: 0.3656
+  type: 'test'
+  ...
+# Subtest: connection, authentication, and missing snapshot each have finite timeouts
+ok 67 - connection, authentication, and missing snapshot each have finite timeouts
+  ---
+  duration_ms: 0.2963
+  type: 'test'
+  ...
+# Subtest: authentication distinguishes session expiration from a transient failure
+ok 68 - authentication distinguishes session expiration from a transient failure
+  ---
+  duration_ms: 0.4178
+  type: 'test'
+  ...
+# Subtest: protocol validates actual status enum, safe versions, positions, alerts and timestamp
+ok 69 - protocol validates actual status enum, safe versions, positions, alerts and timestamp
+  ---
+  duration_ms: 0.3477
+  type: 'test'
+  ...
+# Subtest: malformed and oversized frames terminate connection without delivering payloads
+ok 70 - malformed and oversized frames terminate connection without delivering payloads
+  ---
+  duration_ms: 0.7303
+  type: 'test'
+  ...
+# Subtest: snapshot handler can stop the channel without a stale connected status
+ok 71 - snapshot handler can stop the channel without a stale connected status
+  ---
+  duration_ms: 0.4483
+  type: 'test'
+  ...
+1..71
+# tests 71
+# suites 0
+# pass 71
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 192.6923

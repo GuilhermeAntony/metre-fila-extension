@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Metre — Acompanhar fila",
+  "version": "0.1.0",
+  "description": "Acompanhe sua posição fixa e os alertas oficiais da fila Metre. Integração periódica; tempo real depende do backend.",
+  "minimum_chrome_version": "120",
+  "permissions": ["storage", "alarms"],
+  "optional_permissions": ["notifications"],
+  "host_permissions": ["https://pulso-fila-atendimento.isadoracarolinefreit.chatgpt.site/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_title": "Metre — Fila de atendimento",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/logo.png", "32": "icons/logo.png", "128": "icons/logo.png" }
+  },
+  "icons": { "16": "icons/logo.png", "32": "icons/logo.png", "48": "icons/logo.png", "128": "icons/logo.png" },
+  "content_scripts": [{
+    "matches": ["https://pulso-fila-atendimento.isadoracarolinefreit.chatgpt.site/login*"],
+    "js": ["session-guard.js"],
+    "run_at": "document_start",
+    "all_frames": false
+  }],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://pulso-fila-atendimento.isadoracarolinefreit.chatgpt.site; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+  }
+}

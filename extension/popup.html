@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Metre — Fila de atendimento</title>
+    <link rel="stylesheet" href="popup.css">
+    <script type="module" src="popup.js"></script>
+  </head>
+  <body>
+    <main>
+      <header class="brand-row">
+        <div class="brand">
+          <img id="brand-logo" src="icons/logo.png" alt="" width="36" height="36">
+          <div><h1>Metre</h1><p class="brand-subtitle">Fila de atendimento</p></div>
+        </div>
+        <button id="open-site" type="button" class="icon-button" aria-label="Abrir o site Metre em uma nova aba" title="Abrir o site">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M20 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/></svg>
+        </button>
+      </header>
+
+      <div class="connection-row" role="status" aria-live="polite" aria-atomic="true">
+        <span id="connection" class="connection" data-state="loading"><span class="connection-dot" aria-hidden="true"></span><span id="connection-label">Carregando</span></span>
+        <span id="mode" class="mode" hidden>Atualização periódica</span>
+      </div>
+
+      <p id="turn-call" class="turn-call" role="status" aria-live="polite" hidden>É sua vez na fila. Abra o site para acompanhar.</p>
+
+      <section class="queue-card" aria-label="Acompanhamento da fila" aria-busy="true" id="queue-card">
+        <div class="queue-heading"><h2>Sua posição fixa</h2><span id="stale-label" class="stale-label" hidden>Último dado recebido</span></div>
+        <p id="position" class="position" aria-label="Posição ainda não disponível">—</p>
+        <p id="position-caption" class="position-caption">Aguardando dados do sistema.</p>
+        <div class="service-status"><span>Status do atendimento</span><strong id="service-status">Ainda não disponível</strong></div>
+        <div class="sync-row"><span>Última sincronização</span><time id="last-sync">Ainda não realizada</time></div>
+      </section>
+
+      <p id="detail" class="detail">Consultando a conexão com o Metre.</p>
+      <p id="periodic-note" class="periodic-note" hidden>As mudanças aparecem na próxima consulta ao servidor. Este modo usa atualização periódica.</p>
+
+      <div class="actions">
+        <button id="connect" type="button" class="button button-primary" hidden>Conectar sessão do site</button>
+        <button id="refresh" type="button" class="button button-primary" disabled>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M6.1 7a7 7 0 0 1 11.5-1L20 9M4 15l2.4 3A7 7 0 0 0 17.9 17"/></svg>
+          <span>Atualizar</span>
+        </button>
+        <button id="disconnect" type="button" class="button button-secondary" disabled>Sair da extensão</button>
+      </div>
+
+      <details class="preferences">
+        <summary class="section-heading"><strong id="alerts-title">Seus alertas</strong><span id="permission-label" class="permission-label">Verificando permissão</span></summary>
+        <label class="preference"><span>Chamada de atendimento</span><input id="notify-turn" type="checkbox" disabled><span class="switch" aria-hidden="true"></span></label>
+        <label class="preference"><span>Mudanças na fila</span><input id="notify-changes" type="checkbox" disabled><span class="switch" aria-hidden="true"></span></label>
+        <label class="preference mute-preference"><span>Silenciar todos os alertas</span><input id="muted" type="checkbox" disabled><span class="switch" aria-hidden="true"></span></label>
+        <p class="settings-note">Os alertas seguem os dados e as regras do sistema.</p>
+      </details>
+
+      <p id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+      <footer>Acompanhamento enquanto o navegador está em execução.</footer>
+    </main>
+  </body>
+</html>
