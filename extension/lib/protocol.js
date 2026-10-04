@@ -31,6 +31,7 @@ export function normalizeSnapshot(raw) {
 }
 
 export function preferences(value = {}) {
+  if (!object(value)) value = {};
   return Object.fromEntries(Object.entries(DEFAULT_PREFS).map(([key, fallback]) => [key, typeof value[key] === 'boolean' ? value[key] : fallback]));
 }
 export function retryDelay(attempt, random = Math.random) {
@@ -45,7 +46,7 @@ export function retryAfter(value, now = Date.now()) {
 export function notificationPlan(previous, next, seen, prefs, baseline = false) {
   const changed = previous && (previous.position !== next.position || previous.status !== next.status);
   const freshTurn = next.shouldAlert && !seen.includes(next.alertKey);
-  const updatedSeen = next.shouldAlert ? [...new Set([...seen, next.alertKey])].slice(-128) : seen;
+  const updatedSeen = freshTurn ? [...seen, next.alertKey].slice(-128) : seen;
   // Consume keys even when muted; reopening/enabling alerts must not replay old calls.
   const kind = !baseline && !prefs.muted
     ? freshTurn && prefs.notifyTurn ? 'turn' : changed && prefs.notifyChanges ? 'change' : null

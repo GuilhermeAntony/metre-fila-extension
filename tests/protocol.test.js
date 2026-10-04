@@ -136,3 +136,9 @@ test('Retry-After accepts seconds and HTTP dates, rejects invalid/elapsed values
   assert.equal(retryAfter('nonsense', now), 0);
   assert.equal(retryAfter('', now), 0);
 });
+
+test('invalid persisted preferences fall back to opt-in defaults', () => {
+  for (const value of [null, [], false, 12, 'invalid']) {
+    assert.deepEqual(preferences(value), { notifyTurn: false, notifyChanges: false, muted: false });
+  }
+});

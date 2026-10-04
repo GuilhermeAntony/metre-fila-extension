@@ -1,5 +1,7 @@
 # Validação e limites da entrega
 
+Atualização de 04/10/2026: a revisão de desempenho passou em **79 testes**, com relatório em [validation-performance.tap](validation-performance.tap) e detalhes em [DESEMPENHO.md](DESEMPENHO.md). A atualização posterior para 10 segundos passou em **85 testes**, registrada em [INTERVALO.md](INTERVALO.md) e [validation-interval.tap](validation-interval.tap). Os resultados abaixo documentam a entrega original de 03/10 e suas limitações de homologação.
+
 Data: 03/10/2026. Runtime local: Node.js 24.19.0, Windows. A suíte usa `node:test`, sem dependências instaladas. Os dados sintéticos aparecem somente nos testes e estão identificados como fixtures; não são empacotados como dados de produção.
 
 ## Resultado automatizado

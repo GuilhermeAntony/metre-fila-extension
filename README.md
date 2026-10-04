@@ -1,10 +1,12 @@
 # Metre — extensão para Chrome e Edge
 
+Para instalar e começar: [guia rápido de uso](COMO-USAR.md).
+
 Versão 0.1.0, entrega em 03/10/2026. Extensão Manifest V3 para o [site Metre](https://pulso-fila-atendimento.isadoracarolinefreit.chatgpt.site/), identificado inicialmente pelo endereço “pulso-fila-atendimento”. Preserva a marca, o logotipo, os quatro status e a **posição fixa** oficial do sistema.
 
 ## Estado da entrega
 
-O pacote usa a API real `GET /api/queue`, com a sessão existente no mesmo navegador/perfil. Não contém dados demonstrativos, login próprio, senhas, tokens ou endpoints adivinhados. O modo disponível é **atualização periódica, a cada 30 segundos ou mais**, inclusive com o popup e as abas do site fechados, enquanto o navegador está em execução.
+O pacote usa a API real `GET /api/queue`, com a sessão existente no mesmo navegador/perfil. Não contém dados demonstrativos, login próprio, senhas, tokens ou endpoints adivinhados. O modo disponível é **atualização periódica, 10 segundos após cada consulta bem-sucedida enquanto o worker estiver ativo**, inclusive com o popup e as abas do site fechados, enquanto o navegador está em execução. Se o worker for suspenso, alarmes de recuperação de 30 segundos ou mais retomam o acompanhamento; não há garantia de prazo exato.
 
 **Tempo real em até 2 segundos ainda não está disponível.** No código do backend fornecido, `/api/queue/stream` envia um evento vazio e encerra. O componente WSS está implementado e testado isoladamente, mas desativado e sem endpoint configurado. Falta implementar/publicar o canal autenticado e medir sua latência real. Consulte [diagnóstico](docs/DIAGNOSTICO.md), [integração necessária](docs/INTEGRACAO.md) e [resultados dos testes](docs/TESTES.md).
 
@@ -42,6 +44,8 @@ Conectar também registra presença no Metre, pois a API existente executa `reco
 O monitoramento explicitamente ativado retoma após reinício do navegador se a sessão do site ainda estiver válida. Só a preferência booleana de monitorar é mantida em disco: o primeiro resultado após reinício é uma nova base silenciosa. Se a sessão expirou ou houve troca de conta durante o monitoramento, a extensão limpa os dados e pede nova conexão. Enquanto o navegador está totalmente encerrado ou o computador suspenso, não há execução nem alertas.
 
 ## Desenvolvimento e pacote
+
+Revisão de 04/10/2026: menos gravações e chamadas de atualização do ícone, cancelamento de corpos HTTP rejeitados e recuperação após falhas de persistência. Veja [melhorias e evidências de desempenho](docs/DESEMPENHO.md). A suíte atual contém 85 testes, incluindo atualização de 10 segundos, cancelamento e recuperação por alarmes. Veja [o funcionamento do intervalo](docs/INTERVALO.md).
 
 Não é necessário instalar dependências. Use Node.js 22 ou posterior; a validação desta entrega utilizou Node 24.19.0.
 

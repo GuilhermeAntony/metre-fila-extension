@@ -29,18 +29,22 @@ async function drain() {
   for (let n = 0; n < 3; n += 1) await new Promise(resolve => setImmediate(resolve));
 }
 async function boot(t, options = {}) {
-  const originals = { chrome: globalThis.chrome, fetch: globalThis.fetch, now: Date.now };
+  const originals = { chrome: globalThis.chrome, fetch: globalThis.fetch, now: Date.now, setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout };
   const f = {
     now: 1_800_000_100_000, permission: options.permission ?? false,
     local: structuredClone(options.local ?? {}), session: structuredClone(options.session ?? {}),
     body: options.body ?? apiBody(), status: 200, fetchError: null, fetchGate: null,
     fetches: [], storageWrites: [], accessLevels: [], alarms: new Map(), badges: [], titles: [],
-    notifications: [], clears: [], openedTabs: [],
+    notifications: [], clears: [], openedTabs: [], colors: [], storageReads: [], timers: new Map(), timerSequence: 0,
   };
   function storage(area) {
     return {
       async setAccessLevel(details) { f.accessLevels.push({ area, ...details }); },
-      async get(key) { return Object.hasOwn(f[area], key) ? { [key]: structuredClone(f[area][key]) } : {}; },
+      async get(key) {
+        f.storageReads.push({ area, key });
+        const keys = Array.isArray(key) ? key : [key];
+        return structuredClone(Object.fromEntries(keys.filter(item => Object.hasOwn(f[area], item)).map(item => [item, f[area][item]])));
+      },
       async set(data) { f.storageWrites.push({ area, data: structuredClone(data) }); Object.assign(f[area], structuredClone(data)); },
     };
   }
@@ -51,7 +55,7 @@ async function boot(t, options = {}) {
     permissions: { async contains() { return f.permission; }, onRemoved: event() },
     action: {
       async setBadgeText(value) { f.badges.push(value.text); },
-      async setBadgeBackgroundColor() {}, async setTitle(value) { f.titles.push(value.title); },
+      async setBadgeBackgroundColor(value) { f.colors.push(value.color); }, async setTitle(value) { f.titles.push(value.title); },
     },
     alarms: { onAlarm: event(), async create(name, data) { f.alarms.set(name, structuredClone(data)); },
       async get(name) { return f.alarms.get(name); },
@@ -71,6 +75,21 @@ async function boot(t, options = {}) {
     if (accepted !== true) resolve({ accepted: false });
   });
   f.alarm = async (name = 'queue-recovery') => { chrome.alarms.onAlarm.emit({ name }); await drain(); };
+  f.advance = async ms => {
+    f.now += ms;
+    const due = [...f.timers.entries()].filter(([, timer]) => timer.at <= f.now);
+    for (const [id, timer] of due) {
+      if (!f.timers.delete(id)) continue;
+      timer.callback();
+    }
+    await drain();
+  };
+  globalThis.setTimeout = (callback, delay) => {
+    const id = ++f.timerSequence;
+    f.timers.set(id, { callback, at: f.now + delay });
+    return id;
+  };
+  globalThis.clearTimeout = id => f.timers.delete(id);
   globalThis.chrome = chrome;
   Date.now = () => f.now;
   globalThis.fetch = async (url, init) => {
@@ -84,6 +103,8 @@ async function boot(t, options = {}) {
     globalThis.chrome = originals.chrome;
     globalThis.fetch = originals.fetch;
     Date.now = originals.now;
+    globalThis.setTimeout = originals.setTimeout;
+    globalThis.clearTimeout = originals.clearTimeout;
   });
   if (options.beforeImport) options.beforeImport(f);
   await import(`../extension/background.js?synthetic-test=${++importSequence}`);
@@ -295,4 +316,98 @@ test('login invalidation is not blocked by the initial recovery request', async 
   assert.equal(f.session.publicState.snapshot, null);
   assert.equal(f.badges.at(-1), '');
   assert.equal(f.local.monitoringEnabled, false);
+});
+
+test('unchanged disconnected reads perform no writes or action updates', async t => {
+  const f = await boot(t);
+  const writes = f.storageWrites.length;
+  for (let index = 0; index < 10; index++) {
+    assert.equal((await f.send({ type: 'GET_STATE' })).state.connection, 'disconnected');
+  }
+  assert.equal(f.storageWrites.length, writes);
+  assert.equal(f.badges.length, 1);
+  assert.equal(f.titles.length, 1);
+  assert.equal(f.colors.length, 1);
+  assert.equal(f.storageReads.filter(read => read.area === 'local').length, 1);
+  assert.equal(f.fetches.length, 0);
+});
+
+test('preference updates preserve position without rewriting monitor state or badge', async t => {
+  const f = await boot(t);
+  await f.send({ type: 'CONNECT' });
+  const writes = f.storageWrites.length, badges = f.badges.length, titles = f.titles.length;
+  await f.send({ type: 'SET_PREFS', prefs: { muted: true } });
+  const sessionWrites = f.storageWrites.slice(writes).filter(write => write.area === 'session');
+  assert.equal(sessionWrites.length, 1);
+  assert.deepEqual(Object.keys(sessionWrites[0].data), ['publicState']);
+  assert.equal(f.session.monitorSession.snapshot.position, 3);
+  assert.equal(f.badges.length, badges);
+  assert.equal(f.titles.length, titles);
+  assert.equal(f.colors.length, 1);
+});
+
+test('failed session writes are retried rather than cached as successful', async t => {
+  const f = await boot(t);
+  const originalSet = f.chrome.storage.session.set;
+  let failures = 1;
+  f.chrome.storage.session.set = async data => {
+    if (failures-- > 0) throw new Error('synthetic storage failure');
+    return originalSet(data);
+  };
+  assert.equal((await f.send({ type: 'SET_PREFS', prefs: { muted: true } })).ok, false);
+  assert.equal(f.session.publicState.preferences.muted, false);
+  assert.equal((await f.send({ type: 'SET_PREFS', prefs: { muted: true } })).ok, true);
+  assert.equal(f.session.publicState.preferences.muted, true);
+});
+
+test('active worker polls every ten seconds without popup or alarm events', async t => {
+  const f = await boot(t);
+  await f.send({ type: 'CONNECT' });
+  await f.advance(9_999);
+  assert.equal(f.fetches.length, 1);
+  await f.advance(1);
+  assert.equal(f.fetches.length, 2);
+  await f.advance(10_000);
+  assert.equal(f.fetches.length, 3);
+  assert.equal(f.timers.size, 1);
+  assert.equal(f.alarms.get('queue-recovery').periodInMinutes, 0.5);
+  assert.ok(f.alarms.get('queue-sync').when >= f.now + 30_000);
+  await f.send({ type: 'DISCONNECT' });
+  assert.equal(f.timers.size, 0);
+  await f.advance(60_000);
+  await f.alarm();
+  assert.equal(f.fetches.length, 3);
+});
+
+test('timer and recovery alarm share slow requests without catch-up bursts', async t => {
+  const f = await boot(t);
+  await f.send({ type: 'CONNECT' });
+  let release;
+  f.fetchGate = new Promise(resolve => { release = resolve; });
+  await f.advance(10_000);
+  await f.advance(30_000);
+  await f.alarm();
+  assert.equal(f.fetches.length, 2);
+  release(); await drain();
+  f.fetchGate = null;
+  await f.advance(9_999);
+  assert.equal(f.fetches.length, 2);
+  await f.advance(1);
+  assert.equal(f.fetches.length, 3);
+});
+
+test('server errors keep backoff instead of retrying at the normal ten-second rate', async t => {
+  const f = await boot(t);
+  await f.send({ type: 'CONNECT' });
+  f.status = 503;
+  await f.advance(10_000);
+  const deadline = f.session.monitorSession.nextAllowedAt;
+  assert.ok(deadline >= f.now + 24_000);
+  await f.advance(10_000);
+  await f.alarm();
+  assert.equal(f.fetches.length, 2);
+  f.status = 200;
+  await f.advance(deadline - f.now);
+  assert.equal(f.fetches.length, 3);
+  assert.equal(f.session.publicState.connection, 'connected');
 });

@@ -33,3 +33,29 @@ test('rejects HTML/login redirects, malformed JSON, missing identity and oversiz
     await assert.rejects(getSnapshot({ fetchImpl: async () => response }), e => e.kind === 'contract');
   }
 });
+
+test('rejected responses cancel unread bodies and retain HTTP classification if cancellation fails', async () => {
+  for (const status of [200, 401, 403, 429, 503, 500]) {
+    for (const cancellationFails of [false, true]) {
+      let cancelled = false;
+      const body = new ReadableStream({ cancel() {
+        cancelled = true;
+        if (cancellationFails) throw new Error('synthetic transport failure');
+      } });
+      const response = new Response(body, { status, headers: { 'Content-Type': 'text/html', 'Retry-After': '120' } });
+      const kind = status === 200 ? 'contract' : status < 429 ? 'expired' : status === 500 ? 'server' : 'limited';
+      await assert.rejects(getSnapshot({ fetchImpl: async () => response }), error => error.kind === kind);
+      assert.equal(cancelled, true);
+    }
+  }
+});
+
+test('oversized stream remains a contract error if cancellation fails', async () => {
+  const body = new ReadableStream({
+    start(controller) { controller.enqueue(new Uint8Array(2_000_001)); },
+    cancel() { throw new TypeError('synthetic transport failure'); },
+  });
+  const response = new Response(body, { headers: { 'Content-Type': 'application/json' } });
+  await assert.rejects(getSnapshot({ fetchImpl: async () => response }), error => error.kind === 'contract');
+  assert.equal(body.locked, false);
+});

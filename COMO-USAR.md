@@ -1,0 +1,36 @@
+# Como usar a extensão Metre
+
+## 1. Instalar
+
+1. No [GitHub do projeto](https://github.com/GuilhermeAntony/metre-fila-extension), clique em **Code → Download ZIP**.
+2. Extraia os arquivos em uma pasta permanente.
+3. Abra `chrome://extensions` no Chrome ou `edge://extensions` no Edge.
+4. Ative o **Modo do desenvolvedor** e clique em **Carregar sem compactação**.
+5. Selecione a pasta **extension**, que contém o arquivo `manifest.json`.
+6. Fixe o ícone do Metre na barra do navegador.
+
+## 2. Conectar
+
+1. Abra a extensão e clique no botão **Abrir o site**.
+2. Faça login no Metre usando o mesmo navegador e perfil.
+3. Volte à extensão e clique em **Conectar sessão do site**.
+4. Confira sua posição fixa e seu status. A consulta também registra sua presença no Metre.
+
+## 3. Usar no dia a dia
+
+- **Seus alertas:** habilite os avisos desejados e permita as notificações quando o navegador solicitar.
+- **Atualizar:** consulte novamente, respeitando o intervalo mínimo e eventuais pausas do servidor.
+- **Silenciar todos os alertas:** mantenha o acompanhamento sem receber avisos.
+- **Sair da extensão:** encerre o acompanhamento. Para sair também da conta, faça logout no site.
+
+A primeira sincronização não repete alertas antigos. A posição exibida é a posição fixa oficial, não a quantidade de pessoas à sua frente.
+
+Você pode fechar o painel e a aba do site. A próxima consulta ocorre **10 segundos após a consulta bem-sucedida**, enquanto o processo da extensão estiver ativo. Suspensão pelo navegador pode aumentar esse intervalo; a recuperação usa alarmes de **30 segundos ou mais**. Com o navegador encerrado ou o computador suspenso, não há atualizações nem alertas.
+
+## 4. Atualizar a extensão ou reconectar
+
+- **Nova versão:** baixe novamente o projeto, substitua os arquivos na pasta usada na instalação e clique em **Recarregar** na página de extensões do navegador.
+- **Sessão expirada ou troca de conta:** entre no site com a conta desejada e conecte novamente pela extensão.
+- **Sem conexão:** confirme a internet e o login no mesmo perfil. A extensão tenta recuperar falhas temporárias automaticamente.
+
+Não é necessário instalar Node.js nem compilar o projeto para usar a extensão. O funcionamento com contas reais ainda depende da homologação descrita em [TESTES.md](docs/TESTES.md).

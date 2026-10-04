@@ -1,4 +1,4 @@
-import { POLL_MS, MANUAL_MIN_MS } from '../config.js';
+import { POLL_MS, MANUAL_MIN_MS, RECOVERY_MS } from '../config.js';
 import { DEFAULT_PREFS, notificationPlan, retryDelay } from './protocol.js';
 
 export function emptySession() {
@@ -64,9 +64,9 @@ export class QueueMonitor {
     this.connection = this.session.attempts ? 'reconnecting' : 'loading';
     this.session.nextAllowedAt = now + MANUAL_MIN_MS;
     const run = async () => {
-      await this.publish();
-      if (epoch !== this.epoch) return;
       try {
+        await this.publish();
+        if (epoch !== this.epoch) return;
         const next = await this.api({ signal: controller.signal });
         if (epoch !== this.epoch) return;
         const s = this.session;
@@ -86,7 +86,7 @@ export class QueueMonitor {
         s.subject = next.subject; s.snapshot = next; s.seen = plan.seen;
         s.lastSync = this.now(); s.attempts = 0; s.nextPollAt = this.now() + POLL_MS;
         this.fresh = true; this.connection = 'connected';
-        this.detail = 'Atualização periódica a cada 30 segundos, sujeita ao navegador e ao servidor.';
+        this.detail = `Atualização a cada ${POLL_MS / 1000} segundos após a consulta, enquanto a extensão estiver ativa. Pode atrasar após suspensão ou pausa do servidor.`;
         // Persist deduplication before emitting: prefer a missed notification after crash to a replay.
         await this.publish();
         if (epoch !== this.epoch) return;
@@ -98,7 +98,7 @@ export class QueueMonitor {
         if (error.kind === 'contract') { await this.disconnect('blocked', 'A API retornou dados incompatíveis ou sem agente vinculado. A integração precisa ser verificada.'); return; }
         const s = this.session;
         s.attempts++; this.fresh = false;
-        const delay = Math.max(POLL_MS, retryDelay(s.attempts, this.random), error.waitMs ?? 0);
+        const delay = Math.max(RECOVERY_MS, retryDelay(s.attempts, this.random), error.waitMs ?? 0);
         s.nextAllowedAt = this.now() + delay; s.nextPollAt = s.nextAllowedAt;
         this.connection = error.kind === 'offline' ? 'offline' : 'reconnecting';
         this.detail = error.kind === 'limited' ? 'O servidor pediu uma pausa. A próxima tentativa respeitará esse prazo.' : 'Sem sincronização confirmada. Tentaremos reconectar automaticamente.';

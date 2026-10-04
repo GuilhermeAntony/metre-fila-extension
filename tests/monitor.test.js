@@ -136,8 +136,8 @@ test('offline hides unconfirmed data and recovers with a full fresh snapshot', a
   assert.equal(h.monitor.connection, 'offline');
   assert.equal(h.monitor.publicState().snapshot, null);
   assert.equal(h.monitor.session.attempts, 1);
-  assert.equal(h.monitor.session.nextAllowedAt, h.now() + POLL_MS);
-  h.advance(); await h.monitor.refresh();
+  assert.equal(h.monitor.session.nextAllowedAt, h.now() + 30_000);
+  h.advance(30_000); await h.monitor.refresh();
   assert.equal(h.monitor.connection, 'connected');
   assert.equal(h.monitor.session.attempts, 0);
   assert.equal(h.monitor.publicState().snapshot.status, 'busy');
@@ -259,4 +259,35 @@ test('disconnect during persistence suppresses planned notification and further 
   assert.equal(h.monitor.connection, 'disconnected');
   assert.equal(h.notices.length, 0);
   assert.equal(h.schedules.at(-1), null);
+});
+
+test('initial persistence failure releases the request and allows recovery', async () => {
+  const h = harness({ responses: [snap(), snap({ version: 2 })] });
+  await h.monitor.connect(); h.advance();
+  const originalSave = h.io.save;
+  let failures = 1;
+  h.io.save = async (...args) => {
+    if (failures-- > 0) throw new Error('synthetic storage failure');
+    return originalSave(...args);
+  };
+  await h.monitor.refresh();
+  assert.equal(h.monitor.request, null);
+  assert.equal(h.monitor.abort, null);
+  assert.equal(h.monitor.connection, 'reconnecting');
+  assert.equal(h.calls.length, 1);
+  h.advance(30_000); await h.monitor.refresh();
+  assert.equal(h.calls.length, 2);
+  assert.equal(h.monitor.connection, 'connected');
+});
+
+test('persistent storage failure never leaves the monitor locked', async () => {
+  const h = harness({ responses: [snap(), snap({ version: 2 })] });
+  await h.monitor.connect(); h.advance();
+  const originalSave = h.io.save;
+  h.io.save = async () => { throw new Error('synthetic storage failure'); };
+  await assert.rejects(h.monitor.refresh(), /synthetic storage failure/);
+  assert.equal(h.monitor.request, null);
+  h.io.save = originalSave;
+  h.advance(30_000); await h.monitor.refresh();
+  assert.equal(h.monitor.connection, 'connected');
 });
