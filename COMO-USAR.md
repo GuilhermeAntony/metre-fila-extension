@@ -18,10 +18,14 @@
 
 ## 3. Usar no dia a dia
 
+- **Ativar notificações e som:** clique no botão destacado, permita as notificações e ouça o teste. Isso ativa os avisos de chamada e falha de conexão.
 - **Seus alertas:** habilite os avisos desejados e permita as notificações quando o navegador solicitar.
 - **Atualizar:** consulte novamente, respeitando o intervalo mínimo e eventuais pausas do servidor.
+- **Testar som:** abra **Seus alertas** e use este botão para conferir o volume.
 - **Silenciar todos os alertas:** mantenha o acompanhamento sem receber avisos.
 - **Sair da extensão:** encerre o acompanhamento. Para sair também da conta, faça logout no site.
+
+Quando for sua vez, o painel mostra **É SUA VEZ DE ATENDER!** e o ícone mostra **VEZ**. Quando a conexão falhar, aparece uma faixa de atenção e um **!** vermelho no ícone. Os avisos ativados emitem um som próprio da extensão, mesmo com a aba do site e o painel fechados. A mesma falha temporária avisa uma vez; uma nova queda após reconexão pode avisar novamente. As notificações de chamada e conexão solicitam permanência até interação, conforme o suporte do sistema operacional.
 
 A primeira sincronização não repete alertas antigos. A posição exibida é a posição fixa oficial, não a quantidade de pessoas à sua frente.
 

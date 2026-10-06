@@ -35,7 +35,7 @@ async function boot(t, options = {}) {
     local: structuredClone(options.local ?? {}), session: structuredClone(options.session ?? {}),
     body: options.body ?? apiBody(), status: 200, fetchError: null, fetchGate: null,
     fetches: [], storageWrites: [], accessLevels: [], alarms: new Map(), badges: [], titles: [],
-    notifications: [], clears: [], openedTabs: [], colors: [], storageReads: [], timers: new Map(), timerSequence: 0,
+    audioMessages: [], audioContexts: [], audioCreates: [], notifications: [], clears: [], openedTabs: [], colors: [], storageReads: [], timers: new Map(), timerSequence: 0,
   };
   function storage(area) {
     return {
@@ -50,7 +50,10 @@ async function boot(t, options = {}) {
   }
   const chrome = {
     runtime: { id: 'synthetic-extension', getURL: path => `chrome-extension://synthetic-extension/${path}`,
+      async getContexts() { return f.audioContexts; },
+      async sendMessage(message) { f.audioMessages.push(message); return { ok: true }; },
       onMessage: event(), onStartup: event(), onInstalled: event() },
+    offscreen: { async createDocument(value) { f.audioCreates.push(value); f.audioContexts = [{ documentUrl: chrome.runtime.getURL('offscreen.html') }]; } },
     storage: { local: storage('local'), session: storage('session') },
     permissions: { async contains() { return f.permission; }, onRemoved: event() },
     action: {
@@ -118,7 +121,7 @@ test('background cold start uses safe defaults and trusted storage without fetch
   assert.deepEqual(f.accessLevels, [
     { area: 'session', accessLevel: 'TRUSTED_CONTEXTS' }, { area: 'local', accessLevel: 'TRUSTED_CONTEXTS' },
   ]);
-  assert.deepEqual(f.session.publicState.preferences, { notifyTurn: false, notifyChanges: false, muted: false });
+  assert.deepEqual(f.session.publicState.preferences, { notifyTurn: false, notifyChanges: false, notifyConnection: false, muted: false });
   assert.equal(f.session.publicState.snapshot, null);
   assert.equal(f.badges.at(-1), '');
   assert.equal(f.alarms.has('queue-recovery'), false);
@@ -169,7 +172,7 @@ test('login guard accepts only same-extension top-frame verified login URL', asy
   assert.equal(result.state.snapshot, null);
   assert.equal(f.session.monitorSession.subject, null);
   assert.equal(f.session.monitorSession.snapshot, null);
-  assert.equal(f.badges.at(-1), '');
+  assert.equal(f.badges.at(-1), '!');
   assert.equal(f.alarms.has('queue-sync'), false);
   assert.equal(f.alarms.has('queue-recovery'), false);
 });
@@ -185,7 +188,7 @@ test('connect stores only own projected state and never puts identity in local p
   assert.equal(JSON.stringify(f.session).includes('SYNTHETIC_PRIVATE_'), false);
   assert.deepEqual(f.local, { monitoringEnabled: true });
   await f.send({ type: 'SET_PREFS', prefs: { muted: true, subject: 'injected', secret: 'injected', notifyTurn: true } });
-  assert.deepEqual(f.local, { monitoringEnabled: true, preferences: { muted: true, notifyTurn: false, notifyChanges: false } });
+  assert.deepEqual(f.local, { monitoringEnabled: true, preferences: { muted: true, notifyTurn: false, notifyChanges: false, notifyConnection: false } });
   assert.equal(JSON.stringify(f.session.publicState).includes('synthetic-user-A'), false);
 });
 
@@ -216,7 +219,7 @@ test('alarm updates queue and sends one notification with no popup present', asy
     turnAlert: { shouldAlert: true, key: 'synthetic-turn-2' } });
   await f.alarm();
   assert.equal(f.fetches.length, 2);
-  assert.equal(f.badges.at(-1), '1');
+  assert.equal(f.badges.at(-1), 'VEZ');
   assert.equal(f.notifications.length, 1);
   assert.equal(f.notifications[0].id, 'metre-fila');
   assert.equal(f.notifications[0].title, 'É sua vez na fila');
@@ -264,7 +267,7 @@ test('401 during an alarm expires session and removes visible private data', asy
   assert.equal(f.session.monitorSession.enabled, false);
   assert.equal(f.session.monitorSession.subject, null);
   assert.equal(f.session.publicState.snapshot, null);
-  assert.equal(f.badges.at(-1), '');
+  assert.equal(f.badges.at(-1), '!');
 });
 
 test('permission removal disables notification preferences in active worker', async t => {
@@ -314,7 +317,7 @@ test('login invalidation is not blocked by the initial recovery request', async 
   release(); await drain();
   assert.equal(f.session.publicState.connection, 'expired');
   assert.equal(f.session.publicState.snapshot, null);
-  assert.equal(f.badges.at(-1), '');
+  assert.equal(f.badges.at(-1), '!');
   assert.equal(f.local.monitoringEnabled, false);
 });
 
@@ -410,4 +413,101 @@ test('server errors keep backoff instead of retrying at the normal ten-second ra
   await f.advance(deadline - f.now);
   assert.equal(f.fetches.length, 3);
   assert.equal(f.session.publicState.connection, 'connected');
+});
+
+test('opening popup during the poll interval keeps connection and position', async t => {
+  const f = await boot(t);
+  await f.send({ type: 'CONNECT' });
+  const result = await f.send({ type: 'GET_STATE' });
+  assert.equal(result.state.connection, 'connected');
+  assert.equal(result.state.snapshot.position, 3);
+  assert.equal(f.fetches.length, 1);
+  assert.equal(f.badges.at(-1), '3');
+});
+
+test('slow background query keeps validated badge until failure is confirmed', async t => {
+  const f = await boot(t);
+  await f.send({ type: 'CONNECT' });
+  let release;
+  f.fetchGate = new Promise(resolve => { release = resolve; });
+  await f.advance(10_000);
+  assert.equal(f.session.publicState.connection, 'connected');
+  assert.equal(f.badges.at(-1), '3');
+  f.fetchError = new TypeError('synthetic offline');
+  release(); await drain();
+  assert.equal(f.session.publicState.connection, 'offline');
+  assert.equal(f.badges.at(-1), '!');
+  assert.equal(f.session.publicState.snapshot, null);
+});
+
+test('connection outage notifies with sound once, resumes and can alert on a new outage', async t => {
+  const f = await boot(t, { permission: true, local: { preferences: { notifyConnection: true } } });
+  await f.send({ type: 'CONNECT' });
+  f.fetchError = new TypeError('synthetic offline');
+  await f.advance(10_000);
+  assert.equal(f.notifications.length, 1);
+  assert.match(f.notifications[0].message, /SEM SINCRONIZAÇÃO/);
+  assert.equal(f.notifications[0].requireInteraction, true);
+  assert.equal(f.audioCreates.length, 1);
+  assert.deepEqual(f.audioCreates[0].reasons, ['AUDIO_PLAYBACK']);
+  assert.equal(f.audioMessages.filter(x => x.type === 'PLAY_AUDIO').length, 1);
+  await f.advance(f.session.monitorSession.nextPollAt - f.now);
+  assert.equal(f.notifications.length, 1);
+  f.fetchError = null;
+  await f.advance(f.session.monitorSession.nextPollAt - f.now);
+  assert.equal(f.session.publicState.connection, 'connected');
+  f.fetchError = new TypeError('synthetic offline again');
+  await f.advance(10_000);
+  assert.equal(f.notifications.length, 2);
+  assert.equal(f.audioCreates.length, 1);
+  await f.send({ type: 'SET_PREFS', prefs: { muted: true } });
+  assert.equal(f.audioMessages.at(-1).type, 'STOP_AUDIO');
+});
+
+test('expired session shows warning and sound without retrying rejected credentials', async t => {
+  const f = await boot(t, { permission: true, local: { preferences: { notifyConnection: true } } });
+  await f.send({ type: 'CONNECT' });
+  f.status = 401; await f.advance(10_000);
+  assert.equal(f.session.publicState.connection, 'expired');
+  assert.equal(f.badges.at(-1), '!');
+  assert.equal(f.session.monitorSession.subject, null);
+  assert.equal(f.notifications.length, 1);
+  assert.match(f.notifications[0].message, /faça login/);
+  assert.equal(f.audioMessages.at(-1).type, 'PLAY_AUDIO');
+  const count = f.fetches.length;
+  await f.advance(60_000); await f.alarm();
+  assert.equal(f.fetches.length, count);
+});
+
+test('test sound rejects unauthorized sender, denial and mute, reports playback failure', async t => {
+  const f = await boot(t);
+  assert.equal((await f.send({ type: 'TEST_ALERT' })).ok, false);
+  f.permission = true;
+  assert.deepEqual(await f.send({ type: 'TEST_ALERT' }, f.loginSender), { accepted: false });
+  assert.equal((await f.send({ type: 'TEST_ALERT' })).ok, true);
+  await f.send({ type: 'SET_PREFS', prefs: { muted: true } });
+  assert.equal((await f.send({ type: 'TEST_ALERT' })).ok, false);
+  await f.send({ type: 'SET_PREFS', prefs: { muted: false } });
+  f.chrome.runtime.sendMessage = async () => ({ ok: false });
+  assert.equal((await f.send({ type: 'TEST_ALERT' })).ok, false);
+});
+
+test('muted connection warnings keep badge but do not emit notification or audio', async t => {
+  const f = await boot(t, { permission: true, local: { preferences: { notifyConnection: true, muted: true } } });
+  await f.send({ type: 'CONNECT' });
+  f.fetchError = new TypeError('synthetic offline');
+  await f.advance(10_000);
+  assert.equal(f.badges.at(-1), '!');
+  assert.equal(f.notifications.length, 0);
+  assert.equal(f.audioCreates.length, 0);
+});
+
+test('restored outage remains deduplicated across worker suspension', async t => {
+  const session = savedSession(); session.outageAlerted = true; session.attempts = 1;
+  const f = await boot(t, { permission: true, local: { preferences: { notifyConnection: true } },
+    session: { monitorSession: session }, beforeImport(f) { f.fetchError = new TypeError('synthetic offline'); } });
+  assert.equal(f.session.publicState.connection, 'offline');
+  assert.equal(f.notifications.length, 0);
+  assert.equal(f.audioCreates.length, 0);
+  assert.ok(f.alarms.has('queue-recovery'));
 });

@@ -25,7 +25,9 @@
         <span id="mode" class="mode" hidden>Atualização periódica</span>
       </div>
 
-      <p id="turn-call" class="turn-call" role="status" aria-live="polite" hidden>É sua vez na fila. Abra o site para acompanhar.</p>
+      <section id="connection-warning" class="connection-warning" role="alert" aria-live="assertive" hidden><strong id="warning-title">ATENÇÃO: fila sem sincronização</strong><p id="warning-message"></p><button id="warning-open-site" type="button" class="button button-secondary">Abrir o Metre</button></section>
+
+      <p id="turn-call" class="turn-call" role="alert" aria-live="assertive" hidden>É SUA VEZ DE ATENDER! Abra o Metre para conferir sua chamada.</p>
 
       <section class="queue-card" aria-label="Acompanhamento da fila" aria-busy="true" id="queue-card">
         <div class="queue-heading"><h2>Sua posição fixa</h2><span id="stale-label" class="stale-label" hidden>Último dado recebido</span></div>
@@ -47,12 +49,15 @@
         <button id="disconnect" type="button" class="button button-secondary" disabled>Sair da extensão</button>
       </div>
 
+      <button id="enable-alerts" type="button" class="button button-primary enable-alerts">Ativar notificações e som</button>
       <details class="preferences">
         <summary class="section-heading"><strong id="alerts-title">Seus alertas</strong><span id="permission-label" class="permission-label">Verificando permissão</span></summary>
         <label class="preference"><span>Chamada de atendimento</span><input id="notify-turn" type="checkbox" disabled><span class="switch" aria-hidden="true"></span></label>
         <label class="preference"><span>Mudanças na fila</span><input id="notify-changes" type="checkbox" disabled><span class="switch" aria-hidden="true"></span></label>
+        <label class="preference"><span>Falhas de conexão</span><input id="notify-connection" type="checkbox" disabled><span class="switch" aria-hidden="true"></span></label>
+        <button id="test-sound" type="button" class="button button-secondary">Testar som</button>
         <label class="preference mute-preference"><span>Silenciar todos os alertas</span><input id="muted" type="checkbox" disabled><span class="switch" aria-hidden="true"></span></label>
-        <p class="settings-note">Os alertas seguem os dados e as regras do sistema.</p>
+        <p class="settings-note">Os avisos ativados emitem som mesmo com a aba fechada. Permita notificações no navegador e no sistema operacional.</p>
       </details>
 
       <p id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true" hidden></p>

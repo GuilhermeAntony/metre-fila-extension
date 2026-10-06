@@ -7,7 +7,7 @@ const root = path.resolve('extension');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.minimum_chrome_version, '120');
-assert.deepEqual(manifest.permissions, ['storage', 'alarms']);
+assert.deepEqual(manifest.permissions, ['storage', 'alarms', 'offscreen']);
 assert.deepEqual(manifest.optional_permissions, ['notifications']);
 assert.deepEqual(manifest.host_permissions, ['https://pulso-fila-atendimento.isadoracarolinefreit.chatgpt.site/*']);
 assert.ok(!manifest.externally_connectable && !manifest.web_accessible_resources);
@@ -23,7 +23,7 @@ for (const file of walk(root)) {
     assert.ok(fs.existsSync(path.resolve(path.dirname(file), match[1])), `Missing import: ${match[1]}`);
   }
 }
-for (const file of [manifest.background.service_worker, manifest.action.default_popup, ...Object.values(manifest.icons), ...manifest.content_scripts.flatMap(x => x.js)]) {
+for (const file of ['offscreen.html', 'offscreen.js', 'sounds/alert.wav', manifest.background.service_worker, manifest.action.default_popup, ...Object.values(manifest.icons), ...manifest.content_scripts.flatMap(x => x.js)]) {
   assert.ok(fs.existsSync(path.join(root, file)), `Missing manifest target: ${file}`);
 }
 assert.ok(!fs.readFileSync(path.join(root, 'background.js'), 'utf8').includes('./lib/realtime.js'), 'Unverified realtime must remain inactive');

@@ -2,6 +2,7 @@ import { SITE_ORIGIN, RECOVERY_MS } from './config.js';
 import { getSnapshot } from './lib/api.js';
 import { preferences } from './lib/protocol.js';
 import { PollTimer } from './lib/poll-timer.js';
+import { playAlert, stopAlert } from './lib/audio.js';
 import { QueueMonitor } from './lib/monitor.js';
 
 let monitor;
@@ -28,10 +29,12 @@ async function saveChangedSession(data) {
 
 async function updateAction(state) {
   const position = state.connection === 'connected' ? state.snapshot?.position : null;
+  const warning = ['offline', 'reconnecting', 'expired', 'blocked'].includes(state.connection);
+  const turn = state.connection === 'connected' && state.snapshot?.shouldAlert;
   const next = {
-    text: position != null ? (position > 99 ? '99+' : String(position)) : '',
-    color: '#c2461a',
-    title: position != null ? `Metre — ${position}ª posição fixa` : 'Metre — Sem posição sincronizada',
+    text: warning ? '!' : turn ? 'VEZ' : position != null ? (position > 99 ? '99+' : String(position)) : '',
+    color: warning ? '#b42318' : turn ? '#166534' : '#c2461a',
+    title: warning ? 'Metre — ATENÇÃO: fila sem sincronização. Abra a extensão.' : turn ? 'Metre — É SUA VEZ! Abra o site para atender.' : position != null ? `Metre — ${position}ª posição fixa` : 'Metre — Sem posição sincronizada',
   };
   const setters = { text: 'setBadgeText', color: 'setBadgeBackgroundColor', title: 'setTitle' };
   for (const [key, value] of Object.entries(next)) {
@@ -55,7 +58,7 @@ const ready = (async () => {
     chrome.storage.session.get('monitorSession'), chrome.storage.local.get(['preferences', 'monitoringEnabled'])
   ]);
   const prefs = preferences(local.preferences);
-  if (!await granted()) { prefs.notifyTurn = false; prefs.notifyChanges = false; }
+  if (!await granted()) { prefs.notifyTurn = false; prefs.notifyChanges = false; prefs.notifyConnection = false; }
   let savedEnabled = local.monitoringEnabled === true;
   // A nonpersonal opt-in survives browser restart. No identity or position does.
   const previousSession = saved.monitorSession ?? (savedEnabled ? { enabled: true } : undefined);
@@ -76,20 +79,33 @@ const ready = (async () => {
     },
     clearNotifications(epoch = monitor.epoch) {
       return effect(async () => {
-        if (epoch === monitor.epoch && await granted()) await chrome.notifications.clear('metre-fila');
+        if (epoch !== monitor.epoch) return;
+        await stopAlert();
+        if (await granted()) await chrome.notifications.clear('metre-fila');
       });
     },
     notify(kind, epoch) {
       return effect(async () => {
         if (epoch !== monitor.epoch || !await granted() || monitor.prefs.muted) return;
         if (epoch !== monitor.epoch) return;
-        await chrome.notifications.create('metre-fila', {
-          type: 'basic', iconUrl: 'icons/logo.png',
-          title: kind === 'turn' ? 'É sua vez na fila' : 'Sua fila foi atualizada',
-          message: kind === 'turn' ? 'O Metre informou que você é o próximo a pegar atendimento. Abra o site.' : 'Sua posição fixa ou seu status mudou. Confira no Metre.',
-          priority: kind === 'turn' ? 2 : 0,
-          silent: monitor.prefs.muted
-        });
+        const connection = ['connection', 'expired', 'blocked'].includes(kind);
+        if (connection && !monitor.prefs.notifyConnection) return;
+        const titles = { turn: 'É sua vez na fila', change: 'Sua fila foi atualizada',
+          connection: 'ATENÇÃO: conexão com o Metre interrompida',
+          expired: 'ATENÇÃO: entre novamente no Metre', blocked: 'ATENÇÃO: acompanhamento indisponível' };
+        const messages = { turn: 'É SUA VEZ DE ATENDER! Clique aqui para abrir o Metre e conferir sua chamada.',
+          change: 'Sua posição fixa ou seu status mudou. Clique aqui para conferir no Metre.',
+          connection: 'A fila está SEM SINCRONIZAÇÃO. Você pode perder chamadas. Tentaremos reconectar automaticamente.',
+          expired: 'Sua sessão expirou ou o acesso foi negado. Abra o site, faça login e conecte a extensão novamente.',
+          blocked: 'Não foi possível validar os dados da fila. Abra a extensão para conferir o problema.' };
+        // Sound is owned by the extension; do not depend on the OS notification tone.
+        await Promise.allSettled([
+          chrome.notifications.create('metre-fila', {
+            type: 'basic', iconUrl: 'icons/logo.png', title: titles[kind], message: messages[kind],
+            priority: kind === 'change' ? 0 : 2, requireInteraction: kind !== 'change', silent: true
+          }),
+          playAlert()
+        ]);
       }).catch(() => {}); // OS/permission denial must never break monitoring.
     },
     schedule(at, epoch = monitor.epoch) {
@@ -124,15 +140,20 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
   (async () => {
     await ready;
     switch (message.type) {
-      case 'GET_STATE': await monitor.refresh({ hide: true }); break;
+      case 'GET_STATE': await refreshIfDue(); break;
       case 'CONNECT': await monitor.connect(); break;
       case 'REFRESH': await monitor.refresh({ hide: true }); break;
       case 'DISCONNECT': await monitor.disconnect(); break;
       case 'SITE_LOGIN': await monitor.disconnect('expired', 'Entre no site e conecte novamente para confirmar a conta atual.'); break;
       case 'OPEN_SITE': await chrome.tabs.create({ url: SITE_ORIGIN + '/' }); break;
+      case 'TEST_ALERT': {
+        if (!await granted()) return { ok: false };
+        if (monitor.prefs.muted) return { ok: false };
+        await playAlert(); break;
+      }
       case 'SET_PREFS': {
         const prefs = preferences({ ...monitor.prefs, ...message.prefs });
-        if (!await granted()) { prefs.notifyTurn = false; prefs.notifyChanges = false; }
+        if (!await granted()) { prefs.notifyTurn = false; prefs.notifyChanges = false; prefs.notifyConnection = false; }
         await chrome.storage.local.set({ preferences: prefs });
         await monitor.setPreferences(prefs); break;
       }
@@ -151,7 +172,7 @@ chrome.runtime.onStartup.addListener(() => { safe(ready); });
 chrome.runtime.onInstalled.addListener(() => { safe(ready); });
 chrome.permissions.onRemoved.addListener(permissions => {
   if (permissions.permissions?.includes('notifications')) safe(ready.then(async () => {
-    const prefs = { ...monitor.prefs, notifyChanges: false, notifyTurn: false };
+    const prefs = { ...monitor.prefs, notifyChanges: false, notifyTurn: false, notifyConnection: false };
     await chrome.storage.local.set({ preferences: prefs });
     await monitor.setPreferences(prefs);
   }));

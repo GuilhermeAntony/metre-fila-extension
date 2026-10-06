@@ -39,6 +39,8 @@ Guias oficiais: [Chrome](https://developer.chrome.com/docs/extensions/get-starte
 - **Atualizar:** consulta a API, com intervalo mínimo de 10 segundos e respeito ao `Retry-After` do servidor. Ao abrir o popup, dados guardados são ocultados até revalidar a sessão; se o intervalo ainda não terminou, a interface informa a espera.
 - **Sair da extensão:** cancela consultas e alarmes, remove estado pessoal, badge e notificações. A sessão do site continua independente; para encerrá-la, use **Sair** no próprio site.
 
+O botão **Ativar notificações e som** habilita avisos de chamada e falha de conexão. O áudio local usa um documento oculto com a API [offscreen do Chrome](https://developer.chrome.com/docs/extensions/reference/api/offscreen), funcionando sem o popup aberto. O ícone mostra **VEZ** na chamada e **!** em falhas; as consultas normais não apagam mais a posição.
+
 Conectar também registra presença no Metre, pois a API existente executa `recordPresence` ao consultar a fila. A extensão não altera status, retira atendimento, pula a vez nem reconhece alertas no servidor.
 
 O monitoramento explicitamente ativado retoma após reinício do navegador se a sessão do site ainda estiver válida. Só a preferência booleana de monitorar é mantida em disco: o primeiro resultado após reinício é uma nova base silenciosa. Se a sessão expirou ou houve troca de conta durante o monitoramento, a extensão limpa os dados e pede nova conexão. Enquanto o navegador está totalmente encerrado ou o computador suspenso, não há execução nem alertas.

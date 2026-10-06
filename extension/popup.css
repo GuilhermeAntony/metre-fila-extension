@@ -76,3 +76,10 @@ input:disabled + .switch { opacity: .5; }
 footer { color: var(--muted); font-size: 10px; line-height: 1.5; text-align: center; margin-top: 12px; }
 @media (prefers-contrast: more) { :root { --border: #78685d; --muted: #4b3529; } }
 @media (forced-colors: active) { .switch { border-color: ButtonText; } input:checked + .switch { background: Highlight; } .switch::after { background: ButtonText; } }
+
+.connection-warning { position: sticky; top: 8px; z-index: 2; padding: 14px; margin-bottom: 12px; border: 2px solid #b42318; border-radius: 12px; color: #7a1a12; background: #fff0ed; box-shadow: 0 4px 14px #7a1a1225; }
+.connection-warning strong { display: block; font-size: 16px; line-height: 1.35; }
+.connection-warning p { margin: 8px 0 12px; font-size: 13px; line-height: 1.5; }
+.turn-call { position: sticky; top: 8px; z-index: 2; padding: 18px; border: 3px solid #166534; background: #dcfce7; color: #14532d; font-size: 18px; line-height: 1.45; box-shadow: 0 4px 14px #14532d25; }
+.enable-alerts { width: 100%; margin-top: 12px; }
+#test-sound { margin: 8px 0; }

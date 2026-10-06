@@ -1,5 +1,5 @@
 export const STATUSES = Object.freeze(['available', 'busy', 'paused', 'away']);
-export const DEFAULT_PREFS = Object.freeze({ notifyTurn: false, notifyChanges: false, muted: false });
+export const DEFAULT_PREFS = Object.freeze({ notifyTurn: false, notifyChanges: false, notifyConnection: false, muted: false });
 export class ProtocolError extends Error { constructor() { super('Contrato de dados incompatível.'); this.name = 'ProtocolError'; } }
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const id = value => (typeof value === 'string' && value.length > 0 && value.length <= 256) || (Number.isSafeInteger(value) && value >= 0);

@@ -115,7 +115,7 @@ test('turn deduplication memory is bounded to the last 128 keys', () => {
 
 test('preferences project only booleans, with opt-in notification defaults', () => {
   assert.deepEqual(preferences({ notifyTurn: 'yes', notifyChanges: true, muted: false, secret: 'synthetic' }), {
-    notifyTurn: false, notifyChanges: true, muted: false,
+    notifyTurn: false, notifyChanges: true, notifyConnection: false, muted: false,
   });
 });
 
@@ -139,6 +139,6 @@ test('Retry-After accepts seconds and HTTP dates, rejects invalid/elapsed values
 
 test('invalid persisted preferences fall back to opt-in defaults', () => {
   for (const value of [null, [], false, 12, 'invalid']) {
-    assert.deepEqual(preferences(value), { notifyTurn: false, notifyChanges: false, muted: false });
+    assert.deepEqual(preferences(value), { notifyTurn: false, notifyChanges: false, notifyConnection: false, muted: false });
   }
 });

@@ -13,7 +13,7 @@ const DETAILS = {
   expired: 'Entre novamente no site e conecte sua sessão.',
   blocked: 'A integração depende de acesso ou configuração do sistema.',
 };
-const PREFERENCE_IDS = { notifyTurn: 'notify-turn', notifyChanges: 'notify-changes', muted: 'muted' };
+const PREFERENCE_IDS = { notifyTurn: 'notify-turn', notifyChanges: 'notify-changes', notifyConnection: 'notify-connection', muted: 'muted' };
 const SERVICE_LABELS = { available: 'Disponível', busy: 'Ocupado', paused: 'Pausado', away: 'Ausente' };
 let currentState = null;
 let busy = false;
@@ -26,7 +26,8 @@ function showFeedback(message = '') {
 
 function validState(state) {
   return state && STATES.has(state.connection) && ['periodic', 'realtime'].includes(state.mode)
-    && state.preferences && Object.keys(PREFERENCE_IDS).every((key) => typeof state.preferences[key] === 'boolean');
+    && state.preferences && ['notifyTurn', 'notifyChanges', 'muted'].every(key => typeof state.preferences[key] === 'boolean')
+    && (state.preferences.notifyConnection === undefined || typeof state.preferences.notifyConnection === 'boolean');
 }
 
 function updateControls() {
@@ -38,11 +39,15 @@ function updateControls() {
   $('refresh').disabled = busy || !['connected', 'offline', 'reconnecting'].includes(connection);
   $('disconnect').disabled = busy || !currentState || connection === 'disconnected';
   $('disconnect').hidden = connection === 'disconnected' || connection === 'expired';
+  $('enable-alerts').disabled = busy || !currentState;
+  $('test-sound').disabled = busy || !currentState || currentState.preferences.muted;
   for (const id of Object.values(PREFERENCE_IDS)) $(id).disabled = busy || !currentState;
 }
 
 function render(state) {
   if (!validState(state)) return false;
+  // Older workers may briefly send the previous preference shape during reload.
+  state = { ...state, preferences: { notifyConnection: false, ...state.preferences } };
   currentState = state;
   const privateDataAllowed = !['disconnected', 'expired', 'blocked'].includes(state.connection);
   const snapshot = privateDataAllowed ? state.snapshot : null;
@@ -53,6 +58,13 @@ function render(state) {
   $('connection-label').textContent = LABELS[state.connection];
   $('mode').textContent = state.mode === 'periodic' ? 'Atualização periódica' : 'Tempo real';
   $('mode').hidden = ['disconnected', 'blocked', 'expired'].includes(state.connection);
+  const warning = ['offline', 'reconnecting', 'expired', 'blocked'].includes(state.connection);
+  $('connection-warning').hidden = !warning;
+  $('warning-title').textContent = state.connection === 'expired' ? 'SESSÃO EXPIRADA — entre novamente' : state.connection === 'blocked' ? 'ACOMPANHAMENTO INDISPONÍVEL' : 'ATENÇÃO: fila sem sincronização';
+  $('warning-message').textContent = state.connection === 'expired' ? 'Você pode perder chamadas. Faça login no Metre e clique em Conectar sessão do site.' : state.connection === 'blocked' ? 'Os dados da fila não puderam ser validados. Confira o detalhe abaixo.' : 'As chamadas não estão sendo confirmadas. A extensão tentará reconectar automaticamente.';
+  $('enable-alerts').hidden = state.notificationsGranted && state.preferences.notifyTurn && state.preferences.notifyConnection && !state.preferences.muted;
+  $('enable-alerts').disabled = busy;
+  $('test-sound').disabled = busy || state.preferences.muted;
   $('turn-call').hidden = state.connection !== 'connected' || snapshot?.shouldAlert !== true;
   $('queue-card').setAttribute('aria-busy', String(state.connection === 'loading'));
   $('position').textContent = position === null ? '—' : String(position);
@@ -112,6 +124,30 @@ async function perform(type) {
 $('open-site').addEventListener('click', async () => {
   try { await send('OPEN_SITE'); } catch { showFeedback('Não foi possível abrir o site. Tente novamente.'); }
 });
+
+$('warning-open-site').addEventListener('click', () => perform('OPEN_SITE'));
+$('enable-alerts').addEventListener('click', async () => {
+  if (busy) return;
+  const permission = chrome.permissions.request({ permissions: ['notifications'] });
+  busy = true; updateControls();
+  try {
+    if (!await permission) { showFeedback('Permita notificações para receber os avisos com som.'); return; }
+    await send('SET_PREFS', { prefs: { notifyTurn: true, notifyConnection: true, muted: false } });
+    await send('TEST_ALERT');
+    showFeedback('Alertas de chamada e conexão ativados. Som de teste enviado.');
+  } catch { showFeedback('Não foi possível ativar os alertas ou reproduzir o som. Tente novamente.'); }
+  finally { busy = false; updateControls(); }
+});
+$('test-sound').addEventListener('click', async () => {
+  if (busy) return;
+  const permission = chrome.permissions.request({ permissions: ['notifications'] });
+  try {
+    if (!await permission) { showFeedback('Permita notificações para testar o som.'); return; }
+    await send('TEST_ALERT');
+    showFeedback('Som de teste enviado. Confira o volume do navegador e do computador.');
+  } catch { showFeedback('O som não pôde ser reproduzido. Confira o volume e tente novamente.'); }
+});
+
 $('connect').addEventListener('click', () => perform('CONNECT'));
 $('refresh').addEventListener('click', () => perform('REFRESH'));
 $('disconnect').addEventListener('click', () => perform('DISCONNECT'));
@@ -153,7 +189,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   } else {
     // The background may clear all session data during sign-out/account change.
     render({ connection: 'disconnected', mode: 'periodic', snapshot: null, lastSync: null,
-      detail: DETAILS.disconnected, preferences: currentState?.preferences ?? { notifyTurn: false, notifyChanges: false, muted: false }, notificationsGranted: false });
+      detail: DETAILS.disconnected, preferences: currentState?.preferences ?? { notifyTurn: false, notifyChanges: false, notifyConnection: false, muted: false }, notificationsGranted: false });
   }
 });
 

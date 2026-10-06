@@ -61,7 +61,8 @@ export class QueueMonitor {
     }
     const epoch = this.epoch;
     const controller = new AbortController(); this.abort = controller;
-    this.connection = this.session.attempts ? 'reconnecting' : 'loading';
+    // A routine background request does not mean the validated session disconnected.
+    if (!this.fresh) this.connection = this.session.attempts ? 'reconnecting' : 'loading';
     this.session.nextAllowedAt = now + MANUAL_MIN_MS;
     const run = async () => {
       try {
@@ -74,6 +75,7 @@ export class QueueMonitor {
           await this.disconnect('disconnected', 'A conta mudou. Conecte novamente para acompanhar a conta atual.'); return;
         }
         const previous = s.snapshot;
+        const recovered = s.outageAlerted === true;
         if (previous && (next.version < previous.version ||
             (next.version === previous.version && (next.position !== previous.position || next.status !== previous.status ||
               next.alertKey !== previous.alertKey || (!previous.shouldAlert && next.shouldAlert))))) {
@@ -84,25 +86,39 @@ export class QueueMonitor {
         }
         const plan = notificationPlan(previous, next, s.seen, this.prefs, !previous);
         s.subject = next.subject; s.snapshot = next; s.seen = plan.seen;
-        s.lastSync = this.now(); s.attempts = 0; s.nextPollAt = this.now() + POLL_MS;
+        s.lastSync = this.now(); s.attempts = 0; s.outageAlerted = false; s.nextPollAt = this.now() + POLL_MS;
         this.fresh = true; this.connection = 'connected';
         this.detail = `Atualização a cada ${POLL_MS / 1000} segundos após a consulta, enquanto a extensão estiver ativa. Pode atrasar após suspensão ou pausa do servidor.`;
         // Persist deduplication before emitting: prefer a missed notification after crash to a replay.
         await this.publish();
         if (epoch !== this.epoch) return;
+        if (recovered) await this.io.clearNotifications(epoch);
+        if (epoch !== this.epoch) return;
         if (plan.kind) await this.io.notify(plan.kind, this.epoch);
         if (epoch === this.epoch) await this.io.schedule(s.nextPollAt, epoch);
       } catch (error) {
         if (epoch !== this.epoch || error.kind === 'cancelled') return;
-        if (error.kind === 'expired') { await this.disconnect('expired', 'Sessão expirada ou acesso negado. Entre no site e conecte novamente.'); return; }
-        if (error.kind === 'contract') { await this.disconnect('blocked', 'A API retornou dados incompatíveis ou sem agente vinculado. A integração precisa ser verificada.'); return; }
+        if (error.kind === 'expired') {
+          await this.disconnect('expired', 'Sessão expirada ou acesso negado. Entre no site e conecte novamente.');
+          if (epoch + 1 === this.epoch) await this.io.notify('expired', this.epoch);
+          return;
+        }
+        if (error.kind === 'contract') {
+          await this.disconnect('blocked', 'A API retornou dados incompatíveis ou sem agente vinculado. A integração precisa ser verificada.');
+          if (epoch + 1 === this.epoch) await this.io.notify('blocked', this.epoch);
+          return;
+        }
         const s = this.session;
+        const alert = !s.outageAlerted;
+        s.outageAlerted = true;
         s.attempts++; this.fresh = false;
         const delay = Math.max(RECOVERY_MS, retryDelay(s.attempts, this.random), error.waitMs ?? 0);
         s.nextAllowedAt = this.now() + delay; s.nextPollAt = s.nextAllowedAt;
         this.connection = error.kind === 'offline' ? 'offline' : 'reconnecting';
         this.detail = error.kind === 'limited' ? 'O servidor pediu uma pausa. A próxima tentativa respeitará esse prazo.' : 'Sem sincronização confirmada. Tentaremos reconectar automaticamente.';
-        await this.publish(); if (epoch === this.epoch) await this.io.schedule(s.nextPollAt, epoch);
+        await this.publish();
+        if (alert && epoch === this.epoch) await this.io.notify('connection', epoch);
+        if (epoch === this.epoch) await this.io.schedule(s.nextPollAt, epoch);
       } finally { if (epoch === this.epoch) { this.request = null; this.abort = null; } }
     };
     this.request = run(); return this.request;
