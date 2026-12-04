@@ -20,6 +20,7 @@
 
 - **Ativar notificações e som:** clique no botão destacado, permita as notificações e ouça o teste. Isso ativa os avisos de chamada e falha de conexão.
 - **Seus alertas:** habilite os avisos desejados e permita as notificações quando o navegador solicitar.
+- **Rotação da fila:** confira quem tem a vez, quem é o próximo elegível e quem teve a vez anterior. Quando você for o próximo, o ícone mostra **PRÓX**. Ative **Quando eu for o próximo** em **Seus alertas** para também receber um aviso.
 - **Atualizar:** consulte novamente, respeitando o intervalo mínimo e eventuais pausas do servidor.
 - **Testar som:** abra **Seus alertas** e use este botão para conferir o volume.
 - **Silenciar todos os alertas:** mantenha o acompanhamento sem receber avisos.

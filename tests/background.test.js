@@ -121,7 +121,7 @@ test('background cold start uses safe defaults and trusted storage without fetch
   assert.deepEqual(f.accessLevels, [
     { area: 'session', accessLevel: 'TRUSTED_CONTEXTS' }, { area: 'local', accessLevel: 'TRUSTED_CONTEXTS' },
   ]);
-  assert.deepEqual(f.session.publicState.preferences, { notifyTurn: false, notifyChanges: false, notifyConnection: false, muted: false });
+  assert.deepEqual(f.session.publicState.preferences, { notifyTurn: false, notifyNext: false, notifyChanges: false, notifyConnection: false, muted: false });
   assert.equal(f.session.publicState.snapshot, null);
   assert.equal(f.badges.at(-1), '');
   assert.equal(f.alarms.has('queue-recovery'), false);
@@ -188,7 +188,7 @@ test('connect stores only own projected state and never puts identity in local p
   assert.equal(JSON.stringify(f.session).includes('SYNTHETIC_PRIVATE_'), false);
   assert.deepEqual(f.local, { monitoringEnabled: true });
   await f.send({ type: 'SET_PREFS', prefs: { muted: true, subject: 'injected', secret: 'injected', notifyTurn: true } });
-  assert.deepEqual(f.local, { monitoringEnabled: true, preferences: { muted: true, notifyTurn: false, notifyChanges: false, notifyConnection: false } });
+  assert.deepEqual(f.local, { monitoringEnabled: true, preferences: { muted: true, notifyTurn: false, notifyNext: false, notifyChanges: false, notifyConnection: false } });
   assert.equal(JSON.stringify(f.session.publicState).includes('synthetic-user-A'), false);
 });
 
@@ -510,4 +510,27 @@ test('restored outage remains deduplicated across worker suspension', async t =>
   assert.equal(f.notifications.length, 0);
   assert.equal(f.audioCreates.length, 0);
   assert.ok(f.alarms.has('queue-recovery'));
+});
+
+test('official rotation updates the badge and sends one opt-in advance notice', async t => {
+  const current = { id: 'synthetic-other-agent', name: 'Synthetic B' };
+  const next = { id: 'synthetic-agent-A', name: 'Synthetic A' };
+  const f = await boot(t, {
+    permission: true,
+    local: { preferences: { notifyNext: true } },
+    body: apiBody(1, { rotation: { current, next: null, previous: null } }),
+  });
+  await f.send({ type: 'CONNECT' });
+  f.body = apiBody(2, { rotation: { current, next, previous: null } });
+  f.now += 30_000;
+  await f.alarm();
+  assert.equal(f.badges.at(-1), 'PRÓX');
+  assert.equal(f.session.publicState.snapshot.rotation.next, 'Synthetic A');
+  assert.deepEqual(f.notifications.map(item => item.title), ['Você é o próximo da fila']);
+  f.now += 30_000;
+  await f.alarm();
+  assert.equal(f.notifications.length, 1);
+  await f.send({ type: 'DISCONNECT' });
+  assert.equal(f.badges.at(-1), '');
+  assert.equal(f.session.monitorSession.snapshot, null);
 });

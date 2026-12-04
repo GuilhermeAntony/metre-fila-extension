@@ -18,7 +18,8 @@ export class QueueMonitor {
   publicState() {
     const s = this.session;
     return { connection: this.connection, mode: 'periodic', snapshot: this.fresh && s.snapshot ? {
-      position: s.snapshot.position, status: s.snapshot.status, shouldAlert: s.snapshot.shouldAlert
+      position: s.snapshot.position, status: s.snapshot.status, shouldAlert: s.snapshot.shouldAlert,
+      ...(s.snapshot.rotation && { rotation: s.snapshot.rotation })
     } : null, lastSync: s.lastSync, detail: this.detail, preferences: this.prefs };
   }
   async publish() { await this.io.save(this.session, this.publicState(), this.epoch); }
@@ -78,6 +79,7 @@ export class QueueMonitor {
         const recovered = s.outageAlerted === true;
         if (previous && (next.version < previous.version ||
             (next.version === previous.version && (next.position !== previous.position || next.status !== previous.status ||
+              (next.rotation && previous.rotation && JSON.stringify(next.rotation) !== JSON.stringify(previous.rotation)) ||
               next.alertKey !== previous.alertKey || (!previous.shouldAlert && next.shouldAlert))))) {
           this.fresh = false; this.connection = 'reconnecting'; this.detail = 'Resposta antiga ou inconsistente ignorada. Aguardando estado atual.';
           s.nextPollAt = this.now() + POLL_MS; await this.publish();

@@ -1,10 +1,23 @@
 export const STATUSES = Object.freeze(['available', 'busy', 'paused', 'away']);
-export const DEFAULT_PREFS = Object.freeze({ notifyTurn: false, notifyChanges: false, notifyConnection: false, muted: false });
+export const DEFAULT_PREFS = Object.freeze({ notifyTurn: false, notifyNext: false, notifyChanges: false, notifyConnection: false, muted: false });
 export class ProtocolError extends Error { constructor() { super('Contrato de dados incompatível.'); this.name = 'ProtocolError'; } }
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const id = value => (typeof value === 'string' && value.length > 0 && value.length <= 256) || (Number.isSafeInteger(value) && value >= 0);
 
-/** Project only the viewer's agent. Never persist the full team/history response. */
+function rotation(raw, viewerAgentId) {
+  const keys = ['current', 'next', 'previous'];
+  if (!object(raw) || !keys.every(key => raw[key] === null ||
+      (object(raw[key]) && id(raw[key].id) && typeof raw[key].name === 'string' &&
+        raw[key].name.trim().length > 0 && raw[key].name.length <= 256))) return undefined;
+  return {
+    current: raw.current?.name ?? null,
+    next: raw.next?.name ?? null,
+    previous: raw.previous?.name ?? null,
+    isNext: viewerAgentId !== null && raw.next?.id === viewerAgentId && raw.current?.id !== viewerAgentId
+  };
+}
+
+/** Keep the viewer's data and the minimum official rotation summary. */
 export function normalizeSnapshot(raw) {
   if (!object(raw) || !Number.isSafeInteger(raw.version) || raw.version < 0 ||
       !object(raw.viewer) || typeof raw.viewer.id !== 'string' || !id(raw.viewer.id) ||
@@ -20,7 +33,9 @@ export function normalizeSnapshot(raw) {
   const key = raw.turnAlert.key;
   if (key != null && (typeof key !== 'string' || !key.length || key.length > 512)) throw new ProtocolError();
   if (raw.turnAlert.shouldAlert && (!key || !agent)) throw new ProtocolError();
+  const queueRotation = rotation(raw.rotation, raw.viewer.agentId);
   return {
+    ...(queueRotation && { rotation: queueRotation }),
     subject: raw.viewer.id,
     version: raw.version,
     position: agent ? agent.queuePosition + 1 : null,
@@ -48,8 +63,9 @@ export function notificationPlan(previous, next, seen, prefs, baseline = false) 
   const freshTurn = next.shouldAlert && !seen.includes(next.alertKey);
   const updatedSeen = freshTurn ? [...seen, next.alertKey].slice(-128) : seen;
   // Consume keys even when muted; reopening/enabling alerts must not replay old calls.
+  const becameNext = previous?.rotation?.isNext === false && next.rotation?.isNext === true;
   const kind = !baseline && !prefs.muted
-    ? freshTurn && prefs.notifyTurn ? 'turn' : changed && prefs.notifyChanges ? 'change' : null
+    ? freshTurn && prefs.notifyTurn ? 'turn' : becameNext && prefs.notifyNext ? 'next' : changed && prefs.notifyChanges ? 'change' : null
     : null;
   return { kind, seen: updatedSeen };
 }

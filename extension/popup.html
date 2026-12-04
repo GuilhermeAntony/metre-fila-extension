@@ -34,6 +34,11 @@
         <p id="position" class="position" aria-label="Posição ainda não disponível">—</p>
         <p id="position-caption" class="position-caption">Aguardando dados do sistema.</p>
         <div class="service-status"><span>Status do atendimento</span><strong id="service-status">Ainda não disponível</strong></div>
+        <dl class="rotation" aria-label="Rotação da fila" aria-live="polite">
+          <div><dt>Vez atual</dt><dd id="rotation-current">Indisponível</dd></div>
+          <div><dt>Próximo elegível</dt><dd id="rotation-next">Indisponível</dd></div>
+          <div><dt>Vez anterior</dt><dd id="rotation-previous">Indisponível</dd></div>
+        </dl>
         <div class="sync-row"><span>Última sincronização</span><time id="last-sync">Ainda não realizada</time></div>
       </section>
 
@@ -53,6 +58,7 @@
       <details class="preferences">
         <summary class="section-heading"><strong id="alerts-title">Seus alertas</strong><span id="permission-label" class="permission-label">Verificando permissão</span></summary>
         <label class="preference"><span>Chamada de atendimento</span><input id="notify-turn" type="checkbox" disabled><span class="switch" aria-hidden="true"></span></label>
+        <label class="preference"><span>Quando eu for o próximo</span><input id="notify-next" type="checkbox" disabled><span class="switch" aria-hidden="true"></span></label>
         <label class="preference"><span>Mudanças na fila</span><input id="notify-changes" type="checkbox" disabled><span class="switch" aria-hidden="true"></span></label>
         <label class="preference"><span>Falhas de conexão</span><input id="notify-connection" type="checkbox" disabled><span class="switch" aria-hidden="true"></span></label>
         <button id="test-sound" type="button" class="button button-secondary">Testar som</button>

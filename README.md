@@ -33,6 +33,7 @@ Guias oficiais: [Chrome](https://developer.chrome.com/docs/extensions/get-starte
 
 - **Sua posição fixa:** corresponde a `queuePosition + 1`, conforme o painel original. Não significa quantidade de pessoas à frente. A extensão não calcula tempo de espera.
 - **Status do atendimento:** mostra o status do agente: Disponível, Ocupado, Pausado ou Ausente. Não representa duração nem andamento de um ticket. Conta administrativa sem agente não recebe posição ou status inventados.
+- **Rotação oficial:** mostra a vez atual, o próximo elegível e a vez anterior quando a API fornece esses dados. O indicador **PRÓX** aparece quando você for o próximo. Para receber um aviso antecipado, ative **Quando eu for o próximo** em **Seus alertas**.
 - **Chamada:** depende exclusivamente de `turnAlert.shouldAlert`, calculado no servidor. A primeira sincronização estabelece uma base silenciosa; chamadas já existentes aparecem no painel, sem repetir notificações antigas.
 - **Mudanças na fila:** avisa sobre mudança da própria posição fixa ou status, quando habilitado. Movimentos de outros integrantes não geram alertas indiscriminados.
 - **Silenciar:** suprime todos os avisos e consome suas chaves para que não sejam repetidos ao reativar o som/alerta. As notificações usam o comportamento de som do navegador/SO; não há áudio gerado em loop.

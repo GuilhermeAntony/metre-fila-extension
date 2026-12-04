@@ -13,7 +13,7 @@ const DETAILS = {
   expired: 'Entre novamente no site e conecte sua sessão.',
   blocked: 'A integração depende de acesso ou configuração do sistema.',
 };
-const PREFERENCE_IDS = { notifyTurn: 'notify-turn', notifyChanges: 'notify-changes', notifyConnection: 'notify-connection', muted: 'muted' };
+const PREFERENCE_IDS = { notifyTurn: 'notify-turn', notifyNext: 'notify-next', notifyChanges: 'notify-changes', notifyConnection: 'notify-connection', muted: 'muted' };
 const SERVICE_LABELS = { available: 'Disponível', busy: 'Ocupado', paused: 'Pausado', away: 'Ausente' };
 let currentState = null;
 let busy = false;
@@ -47,7 +47,7 @@ function updateControls() {
 function render(state) {
   if (!validState(state)) return false;
   // Older workers may briefly send the previous preference shape during reload.
-  state = { ...state, preferences: { notifyConnection: false, ...state.preferences } };
+  state = { ...state, preferences: { notifyNext: false, notifyConnection: false, ...state.preferences } };
   currentState = state;
   const privateDataAllowed = !['disconnected', 'expired', 'blocked'].includes(state.connection);
   const snapshot = privateDataAllowed ? state.snapshot : null;
@@ -72,6 +72,14 @@ function render(state) {
   $('position-caption').textContent = position === null
     ? 'O sistema ainda não informou uma posição.'
     : 'A ordem oficial é preservada; o alerta indica quando é sua vez.';
+  const rotation = state.connection === 'connected' ? snapshot?.rotation : null;
+  const rotationLabels = { current: 'Sem vez ativa', next: 'Sem próximo elegível', previous: 'Sem vez anterior registrada' };
+  for (const [key, empty] of Object.entries(rotationLabels)) {
+    const label = rotation ? rotation[key] ?? empty : 'Indisponível';
+    const value = key === 'next' && rotation?.isNext ? `${label} (você)` : label;
+    const row = $(`rotation-${key}`);
+    if (row.textContent !== value) row.textContent = value;
+  }
   $('stale-label').hidden = !stale;
   $('service-status').textContent = hasStatus ? (SERVICE_LABELS[snapshot.status] ?? 'Status não reconhecido') : 'Ainda não disponível';
   const lastSync = privateDataAllowed && typeof state.lastSync === 'number' && Number.isFinite(state.lastSync)

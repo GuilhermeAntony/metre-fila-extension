@@ -1,6 +1,6 @@
 {
   "name": "metre-fila-extension",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Extensão MV3 do Metre com integração auditável à fila",

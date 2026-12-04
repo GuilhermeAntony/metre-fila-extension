@@ -115,7 +115,7 @@ test('turn deduplication memory is bounded to the last 128 keys', () => {
 
 test('preferences project only booleans, with opt-in notification defaults', () => {
   assert.deepEqual(preferences({ notifyTurn: 'yes', notifyChanges: true, muted: false, secret: 'synthetic' }), {
-    notifyTurn: false, notifyChanges: true, notifyConnection: false, muted: false,
+    notifyTurn: false, notifyNext: false, notifyChanges: true, notifyConnection: false, muted: false,
   });
 });
 
@@ -139,6 +139,29 @@ test('Retry-After accepts seconds and HTTP dates, rejects invalid/elapsed values
 
 test('invalid persisted preferences fall back to opt-in defaults', () => {
   for (const value of [null, [], false, 12, 'invalid']) {
-    assert.deepEqual(preferences(value), { notifyTurn: false, notifyChanges: false, notifyConnection: false, muted: false });
+    assert.deepEqual(preferences(value), { notifyTurn: false, notifyNext: false, notifyChanges: false, notifyConnection: false, muted: false });
   }
+});
+
+test('rotation projects only official names and flags the viewer when next', () => {
+  const next = { id: 'fixture-agent-a', name: 'Synthetic A', privateField: 'discard' };
+  const current = { id: 'fixture-agent-other', name: 'Synthetic B' };
+  const raw = fixture({ rotation: { current, next, previous: null } });
+  assert.deepEqual(normalizeSnapshot(raw).rotation, {
+    current: 'Synthetic B', next: 'Synthetic A', previous: null, isNext: true,
+  });
+  assert.equal(normalizeSnapshot(fixture({ rotation: { current: next, next, previous: null } })).rotation.isNext, false);
+  assert.equal(normalizeSnapshot(fixture({ rotation: { current, next } })).rotation, undefined);
+});
+
+test('advance notice requires an observed transition and yields to a turn alert', () => {
+  const settings = { ...prefs, notifyNext: true };
+  const before = { ...previous, rotation: { isNext: false } };
+  const after = { ...previous, rotation: { isNext: true } };
+  assert.equal(notificationPlan(before, after, [], settings).kind, 'next');
+  assert.equal(notificationPlan(previous, after, [], settings).kind, null);
+  assert.equal(notificationPlan(after, after, [], settings).kind, null);
+  assert.equal(notificationPlan(before, after, [], { ...settings, muted: true }).kind, null);
+  assert.equal(notificationPlan(before, after, [], prefs).kind, null);
+  assert.equal(notificationPlan(before, { ...after, shouldAlert: true, alertKey: 'turn' }, [], settings).kind, 'turn');
 });

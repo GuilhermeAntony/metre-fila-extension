@@ -93,3 +93,24 @@ Se a hospedagem não aceitar os recursos, manter o modo periódico explícito ou
 O proprietário deve disponibilizar a publicação/homologação e duas contas de teste com escopos conhecidos. Validar o contrato mínimo, autorização entre contas, revogação e suporte de transporte. Só então conectar `RealtimeChannel` ao worker, atualizar as permissões verificadas, preservar fallback e medir o resultado. Não basta mudar `REALTIME_VERIFIED`.
 
 A API e o protocolo detalhados do componente estão em [REALTIME-MODULE.md](REALTIME-MODULE.md). Os critérios de latência e a matriz de homologação estão em [TESTES.md](TESTES.md).
+
+## Rotação oficial no popup
+
+A extensão aceita o campo opcional `rotation` no GET autenticado de `/api/queue`. O [PR da fila oficial](https://github.com/bruno02034/metre-fila-atendimento/pull/1) foi integrado à branch `main`. Ele inclui uma migração D1 e reutiliza a busca de elegibilidade do servidor.
+
+```typescript
+type RotationAgent = { id: string; name: string };
+type QueueRotation = {
+  current: RotationAgent | null;
+  next: RotationAgent | null;
+  previous: RotationAgent | null;
+};
+```
+
+- `current` é quem tem a vez efetiva. `next` é quem seria chamado depois de avançar o cursor, conforme a disponibilidade no momento da consulta. Quando só uma pessoa está elegível, a rotação oficial pode voltar à mesma pessoa.
+- `previous` registra quem teve a vez imediatamente anterior, inclusive quando essa vez terminou em pulo. O histórico começa na ativação da mudança. Quando a fila fica sem ninguém elegível, a última vez efetiva continua registrada.
+- O popup mostra “Indisponível” enquanto o servidor não entrega a rotação. Quando o servidor confirma um campo vazio, o popup distingue ausência de vez atual, próximo elegível e vez anterior registrada.
+- O indicador “PRÓX” aparece quando o agente conectado será chamado depois de outra pessoa. A opção “Quando eu for o próximo” dispara um aviso quando uma atualização confirma essa transição. O primeiro carregamento é silencioso. A atualização periódica pode deixar passar transições que ocorram entre duas consultas.
+- A extensão guarda os nomes da rotação e o indicador pessoal apenas na sessão do navegador. A preferência do aviso é guardada localmente.
+
+Na hospedagem oficial, executar a migração `0004_queue_rotation` conforme o procedimento de implantação e publicar o servidor. A homologação com sessão autenticada deve verificar passagem de vez, pulo, mudança de disponibilidade, devolução e retorno após um intervalo sem pessoas elegíveis.

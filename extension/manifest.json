@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Metre — Acompanhar fila",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Acompanhe sua posição fixa e os alertas oficiais da fila Metre. Integração periódica; tempo real depende do backend.",
   "minimum_chrome_version": "120",
   "permissions": [
